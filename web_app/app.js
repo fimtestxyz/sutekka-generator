@@ -176,11 +176,9 @@
       var k = el.getAttribute('data-i18n-content');
       if (hasKey(k)) el.setAttribute('content', t(k));
     });
-    document.querySelectorAll('.panel-lang [data-uilang]').forEach(function (btn) {
-      var active = btn.getAttribute('data-uilang') === state.uiLang;
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      btn.classList.toggle('active', active);
-    });
+    // The nav's own language buttons live in the shared header and
+    // are owned by nav.js (it embeds its own dict and updates its
+    // own labels) — applyLang must not touch them.
     renderDynamicText();
   }
   function resolveLang() {
@@ -201,6 +199,12 @@
   }
   function setLang(lang) {
     persistLang(lang);
+    // The shared nav holds its own language state (it embeds its
+    // own EN/zh dict) — push the change so its labels follow even
+    // when the switch came from elsewhere (?lang= on boot). A tap
+    // in the nav's own panel already updated the nav first; this
+    // call is then a harmless repeat.
+    if (window.GobbleNav) window.GobbleNav.setLang(lang);
     applyLang(lang);
   }
   function loadDicts() {
@@ -242,11 +246,9 @@
     renderChips();
     renderTopics();
     renderGrid();
-    renderAuthArea();
-    // renderAuthArea() rebuilds the dropdown badges as hidden "0" —
-    // re-populate them here, or a language switch wipes the signed-in
-    // counts until the next save/bookmark action.
-    updateSavedBadges();
+    // Push the session into the shared nav (which re-populates the
+    // Bookmarks/Collections badges right after — see syncNavSession).
+    syncNavSession();
     renderCartButtons();
     renderBuyButtons();
     renderPackCard();
@@ -320,20 +322,27 @@
       })
       .then(function (d) {
         state.session = d && d.user ? d.user : null;
-        renderAuthArea();
-        updateSavedBadges();
         if (state.session) prefetchBookmarks();
         if (state.session) syncCartWithServer();
-        var hash = location.hash || '#/';
-        if (hash === '#/login') renderLogin();
-        if (hash === '#/profile') renderProfile();
-        if (hash === '#/bookmarks') renderBookmarks();
-        if (hash === '#/collections') renderCollections();
+        // Session-driven rendering waits for the dicts (afterDicts):
+        // renderLogin/renderProfile/... write t() strings, which are
+        // raw keys until the dicts arrive. GobbleNav.setSession is
+        // safe pre-dicts (the nav embeds its own dict and never
+        // writes host keys), but it rides along in the same gated
+        // block so the header and the view never disagree about who
+        // is signed in.
+        afterDicts(function () {
+          syncNavSession();
+          var hash = location.hash || '#/';
+          if (hash === '#/login') renderLogin();
+          if (hash === '#/profile') renderProfile();
+          if (hash === '#/bookmarks') renderBookmarks();
+          if (hash === '#/collections') renderCollections();
+        });
       })
       .catch(function () {
         state.authAvailable = false;
-        renderAuthArea();
-        updateSavedBadges();
+        afterDicts(function () { syncNavSession(); });
       });
   }
 
@@ -350,71 +359,73 @@
       encodeURIComponent(location.origin);
   }
 
-  /* The language section of the account panel (Google-style):
-   * the same segmented pill the header used to carry (EN | 中文,
-   * active language the dark segment), now a row in the dropdown
-   * with a "Language" heading. Shared by the signed-in and the
-   * signed-out panel, so both states offer the switch — the panel
-   * is rebuilt on every language switch (renderAuthArea runs from
-   * renderDynamicText), which also closes it after a choice. */
-  function panelLangHtml() {
-    function langBtn(lang, label) {
-      var active = state.uiLang === lang;
-      return '<button type="button" data-uilang="' + lang + '"' +
-        (active ? ' class="active" aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
-    }
-    return '<hr>' +
-      '<p class="panel-heading">' + esc(t('auth.language')) + '</p>' +
-      '<div class="panel-lang" role="group" aria-label="' + esc(t('auth.language')) + '">' +
-      langBtn('en', 'EN') + langBtn('zh', '中文') +
-      '</div>';
+  /* ---------- shared navbar (hub-owned nav.js / nav.css) ---------- */
+  // The header is rendered by the hub's shared navbar
+  // (https://gobblemon.com/brand/nav/nav.js?v=1, NAV_V=1 — see
+  // navbar-spec.md): this file only configures it and feeds it
+  // session / cart / badge state. There is no local header markup
+  // any more — index.html keeps a minimal static fallback header
+  // inside <header id="gobble-nav"> that nav.js replaces on init,
+  // and that stays usable if the hub asset fails to load. Every
+  // GobbleNav call below is guarded: with no nav, the page still
+  // works, it just has no account panel or cart button in the
+  // header (cart stays reachable via #/cart).
+  // The loader is a defer script ahead of app.js, so nav.js runs
+  // first when it loads at all — one initNav() call in init() is
+  // enough, no retry. initNav() is try/catch-guarded so a failure
+  // in foreign code can never break the page boot.
+  var navReady = false;
+  function initNav() {
+    if (navReady || !window.GobbleNav) return;
+    try {
+      window.GobbleNav.init({
+        site: 'sutekka',
+        homeUrl: '#/',
+        homeKey: 'home',
+        homeLabel: 'Sutekka',
+        skipTarget: '#home',
+        localNav: [],
+        active: 'home',
+        auth: {
+          mode: 'route',
+          // Sign-in goes through this site's #/login route, which
+          // links on to hub SSO with callbackUrl=location.href —
+          // unchanged from the old panel's Sign in action.
+          onSignIn: function () { location.hash = '#/login'; },
+          onSignOut: function () { location.href = hubSignoutUrl(); },
+          profileUrl: '#/profile',
+          // The #/login view itself reports "not set up" when the
+          // auth backend is down, so the header always offers
+          // sign-in — same as the old panel did.
+          configured: true
+        },
+        accountLinks: [
+          { key: 'profile', href: '#/profile', labelKey: 'auth.profile' },
+          { key: 'bookmarks', href: '#/bookmarks', labelKey: 'auth.bookmarks', badge: 'bookmarks' },
+          { key: 'collections', href: '#/collections', labelKey: 'auth.collections', badge: 'collections' },
+          { key: 'gallery', href: '#/gallery', labelKey: 'auth.gallery' }
+        ],
+        cart: { enabled: true, onClick: function () { openCartDrawer(false); } },
+        onLanguageChange: setLang,
+        initialLang: resolveLang(),
+        signInCallbackUrl: location.href
+      });
+    } catch (e) { /* shared nav failed — the fallback header stays */ return; }
+    navReady = true;
+    // The header now exists: push the state it needs.
+    syncNavSession();
+    updateCartBadge();
   }
-
-  function renderAuthArea() {
-    var el = $('authArea');
-    if (!el) return;
-    var u = state.session;
-    // Signed out, the user area is still a panel, not a bare link:
-    // the sign-in control opens it, and the panel holds the
-    // sign-in action on top and the language switch below — so
-    // signed-out visitors reach the language without signing in.
-    // Opening / closing is the native <details> behaviour plus
-    // the existing Esc + outside-tap handlers (they close any
-    // details.user-menu[open]); signing in itself is unchanged
-    // (#/login links on to hub SSO).
-    if (!u) {
-      el.innerHTML =
-        '<details class="user-menu">' +
-        '<summary><i class="fi fi-br-user"></i><span class="nav-label">' + t('nav.signIn') + '</span><i class="fi fi-br-angle-down"></i></summary>' +
-        '<div class="user-menu-list">' +
-        '<a href="#/login">' + t('nav.signIn') + '</a>' +
-        panelLangHtml() +
-        '</div></details>';
-      return;
-    }
-    // The user area is its own block, separate from the main nav: an
-    // avatar button that opens a dropdown (Profile / Bookmarks /
-    // Collections / My Gallery / Sign out) instead of three same-weight
-    // links. Bookmarks / Collections / Gallery live ONLY here, not in
-    // the topnav (see sutekka-library-ux.md) — their count badges move
-    // with them, so updateSavedBadges() still finds #bookmarksCount /
-    // #collectionsCount after every re-render. Gallery has no badge.
-    // The language switch sits in the dropdown too, above Sign out.
-    var avatar = u.image
-      ? '<img src="' + esc(u.image) + '" alt="" class="auth-avatar">'
-      : '<span class="auth-avatar auth-avatar-fallback" aria-hidden="true">' + esc((u.name || u.email || '?').charAt(0).toUpperCase()) + '</span>';
-    el.innerHTML =
-      '<details class="user-menu">' +
-      '<summary>' + avatar + '<span class="auth-name">' + esc(u.name || u.email || t('auth.signedIn')) + '</span><i class="fi fi-br-angle-down"></i></summary>' +
-      '<div class="user-menu-list">' +
-      '<a href="#/profile">' + t('auth.profile') + '</a>' +
-      '<a href="#/bookmarks">' + t('auth.bookmarks') + '<span id="bookmarksCount" class="nav-count" hidden>0</span></a>' +
-      '<a href="#/collections">' + t('auth.collections') + '<span id="collectionsCount" class="nav-count" hidden>0</span></a>' +
-      '<a href="#/gallery">' + t('auth.gallery') + '</a>' +
-      panelLangHtml() +
-      '<hr>' +
-      '<a href="' + hubSignoutUrl() + '">' + t('auth.signOut') + '</a>' +
-      '</div></details>';
+  // Push the session into the shared nav, then re-populate the
+  // Bookmarks/Collections badges (the nav rebuilds its dropdown on
+  // setSession, so setBadges must run immediately after — the same
+  // ordering the old renderAuthArea/updateSavedBadges pair had).
+  // Called from loadSession (gated behind afterDicts) and from
+  // renderDynamicText on every language switch.
+  function syncNavSession() {
+    if (!window.GobbleNav) return;
+    window.GobbleNav.setSession(state.session || null);
+    updateSavedBadges();
   }
 
   function renderLogin() {
@@ -936,14 +947,16 @@
   }
 
   function updateSavedBadges() {
-    var b = $('bookmarksCount'), c = $('collectionsCount');
-    if (!b || !c) return;
-    if (!state.session) { b.hidden = true; c.hidden = true; return; }
+    // The Bookmarks/Collections badges live in the shared nav's
+    // account panel now (setBadges) — there are no
+    // #bookmarksCount/#collectionsCount nodes in host DOM any more.
+    // Counts are still hidden at 0, as before; the nav hides a
+    // zero badge. With no nav (hub asset failed) there is nowhere
+    // to show them, so this is a no-op.
+    if (!window.GobbleNav) return;
+    if (!state.session) { window.GobbleNav.setBadges({ bookmarks: 0, collections: 0 }); return; }
     var n = savedCounts();
-    b.textContent = String(n.sets);
-    b.hidden = n.sets === 0;
-    c.textContent = String(n.stickers);
-    c.hidden = n.stickers === 0;
+    window.GobbleNav.setBadges({ bookmarks: n.sets, collections: n.stickers });
   }
 
   function bookmarkCardHtml(b) {
@@ -1345,6 +1358,9 @@
   }
 
   function init() {
+    // First: the shared header, so it exists before any state push
+    // (loadSession / loadCart feed it via setSession / setCartCount).
+    initNav();
     dictsP = loadDicts();
     dictsP.then(function () { applyLang(resolveLang()); });
     var cached = loadCached();
@@ -1540,18 +1556,19 @@
     galleryEl.hidden = name !== 'gallery';
     downloadEl.hidden = name !== 'download';
     adminEl.hidden = name !== 'admin';
-    // Active nav state: the reader lives under Sutekka (home). The
-    // cart is a drawer, not a page, so it never takes the active
-    // state — and Bookmarks / Collections / Gallery have no topnav item
-    // any more (they live in the avatar dropdown), so on those views no
-    // topnav item is active, by design. The map entries below are
-    // kept so the intent stays explicit; they match nothing.
-    var nav = { home: 'home', reader: 'home', bookmarks: 'bookmarks', collections: 'collections', gallery: 'gallery', about: 'about' }[name] || null;
-    document.querySelectorAll('.topnav a').forEach(function (a) {
-      a.classList.toggle('active', a.getAttribute('data-nav') === nav);
-    });
-    // Close the user menu on navigation.
-    document.querySelectorAll('details.user-menu[open]').forEach(function (d) { d.open = false; });
+    // Active nav state — exactly one item, on every route. The
+    // shared nav owns the header; the router tells it which item
+    // is active. Sutekka is the home view (reader / batch / topic /
+    // cart all live under it), and the auth + library views
+    // (login / profile / bookmarks / collections / gallery /
+    // download / kangle) are still Sutekka pages, so they keep
+    // Sutekka active — a deliberate change from the old
+    // zero-active intent for those views, which also had a bug:
+    // the old inline code compared data-nav against null, so
+    // null === null lit up BOTH dataless links (Gobblemon and
+    // Sixth Panel) on #/login and friends.
+    var navKey = { about: 'about' }[name] || 'home';
+    if (window.GobbleNav) window.GobbleNav.setActive(navKey);
   }
 
   function route() { routeInner(); trackPageView(); }
@@ -1903,11 +1920,13 @@
   }
 
   function updateCartBadge() {
-    var badge = $('cartCount');
-    if (!badge) return;
+    // The cart button + badge live in the shared nav now — there is
+    // no #cartCount node in host DOM any more. With no nav (hub
+    // asset failed) the count has nowhere to show; the cart itself
+    // stays reachable via #/cart.
+    if (!window.GobbleNav) return;
     var n = state.cart.reduce(function (s, it) { return s + (it.qty || 1); }, 0);
-    badge.textContent = String(n);
-    badge.hidden = n === 0;
+    window.GobbleNav.setCartCount(n);
   }
 
   function cartEntry(itemId, type) {
@@ -3034,22 +3053,11 @@
     renderGrid();
   });
 
-  // The UI-language switch: a separate control from the content
-  // filter above, with its own variable (state.uiLang), its own
-  // localStorage key, and its own data attribute (data-uilang).
-  // It never touches state.lang — switching the UI to Chinese
-  // does not narrow the catalogue. It lives inside the account
-  // panel now (renderAuthArea), not in the header, and the panel
-  // is rebuilt on every language switch — so this is delegated
-  // on #authArea instead of bound to the buttons (a direct
-  // binding would die on the next re-render). Choosing a language
-  // re-renders the panel, which closes it.
-  $('authArea').addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('.panel-lang [data-uilang]') : null;
-    if (!b) return;
-    setLang(b.dataset.uilang);
-  });
-
+  // The UI-language switch lives inside the shared nav's account
+  // panel now, and the nav owns it (config.onLanguageChange =
+  // setLang): the old delegated listener on #authArea is gone with
+  // the old <details> panel. The content filter above is a
+  // different control (state.lang, data-lang) and stays.
   $('chips').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-batch]');
     if (!b) return;
@@ -3833,7 +3841,8 @@
   $('stickerModalBackdrop').addEventListener('click', closeStickerModal);
   $('imageModalClose').addEventListener('click', closeImageModal);
   $('imageModalBackdrop').addEventListener('click', closeImageModal);
-  $('cartBtn').addEventListener('click', function () { openCartDrawer(false); });
+  // The cart button lives in the shared nav now — its clicks route
+  // through config.cart.onClick (openCartDrawer), not a host binding.
   $('cartDrawerClose').addEventListener('click', closeCartDrawer);
   $('cartDrawerBackdrop').addEventListener('click', closeCartDrawer);
   $('removeModalKeep').addEventListener('click', function () {
@@ -3874,7 +3883,8 @@
       else if (!$('imageModal').hidden) closeImageModal();
       else if (!$('removeModal').hidden) closeRemoveModal();
       else if ($('cartDrawer').classList.contains('open')) closeCartDrawer();
-      else if (document.querySelector('details.user-menu[open]')) document.querySelectorAll('details.user-menu[open]').forEach(function (d) { d.open = false; });
+      // The account panel is owned by the shared nav (its own Esc
+      // + outside-click close); the host no longer closes it here.
       else if (state.magnifyMode) setMagnifyMode(false);
       return;
     }
@@ -3887,9 +3897,8 @@
   });
 
   document.addEventListener('click', function (e) {
-    // Close the user menu when the tap lands outside it.
-    var menu = e.target && e.target.closest ? e.target.closest('.user-menu') : null;
-    if (!menu) document.querySelectorAll('details.user-menu[open]').forEach(function (d) { d.open = false; });
+    // (The account panel's outside-tap close is owned by the shared
+    // nav — the host no longer closes it here.)
     // Magnify mode: a tap outside the sheet (and not on the Magnify
     // button or its controls) exits the mode. A tap on the sheet
     // neither opens the lightbox nor exits while the mode is on.

@@ -19,9 +19,20 @@
  * serve (e.g. a new app.js with a different data shape).
  *
  * /api/* is never cached: likes and comments are live data.
+ *
+ * Cross-origin requests are ignored entirely (see the fetch
+ * handler): the shared navbar assets from gobblemon.com
+ * (brand/nav/nav.js + nav.css) bypass this worker by design —
+ * they are versioned by their own ?v= and must never be served
+ * from this origin's cache.
+ *
+ * The i18n dict URLs carry ?v=2 to match loadDicts() (I18N_V=2):
+ * precaching the bare URLs used to serve the previous deploy's
+ * dicts stale-while-revalidate, so a new key rendered as its raw
+ * key on first load after a deploy (seen 2026-12-01).
  */
-var CACHE = 'sticker-showcase-v53';
-var CORE = ['/', '/index.html', '/app.js?v=50', '/styles.css?v=39', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json', '/data/i18n/zh.json', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
+var CACHE = 'sticker-showcase-v54';
+var CORE = ['/', '/index.html', '/app.js?v=57', '/styles.css?v=45', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json?v=2', '/data/i18n/zh.json?v=2', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {

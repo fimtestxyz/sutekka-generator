@@ -2,6 +2,30 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>
+/* Pre-paint UI language: same resolution order as app.js resolveLang()
+ * (?lang= → shared cookie gobblemon-ui-lang → localStorage
+ * sutekka-ui-lang-v1 → navigator.language), applied to <html lang>
+ * before first paint so the document never flashes the wrong lang.
+ * Read-only here — app.js persists the ?lang= override on boot. */
+(function () {
+  var lang = 'en';
+  try {
+    var q = new URLSearchParams(location.search).get('lang');
+    if (q === 'en' || q === 'zh') lang = q;
+    else {
+      var m = document.cookie.match(/(?:^|;\s*)gobblemon-ui-lang=(en|zh)(?:;|$)/);
+      if (m) lang = m[1];
+      else {
+        var saved = localStorage.getItem('sutekka-ui-lang-v1');
+        if (saved === 'en' || saved === 'zh') lang = saved;
+        else if ((navigator.language || '').toLowerCase().indexOf('zh') === 0) lang = 'zh';
+      }
+    }
+  } catch (e) {}
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f3ea">
 <title>Sticker Showcase — 贴纸展 · 时事专栏变成的贴纸</title>
@@ -24,32 +48,31 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
 <body>
 <a class="skip-link" href="#home" data-i18n="nav.skip">Skip to content</a>
-<header class="top">
+<!-- Shared header: rendered by the hub's nav.js
+  (https://gobblemon.com/brand/nav/nav.js?v=1, NAV_V=1 — see
+  navbar-spec.md), configured by app.js initNav(). The markup below
+  is only the static fallback, kept inside <header id="gobble-nav">
+  for when the hub asset fails to load: monogram + core nav links +
+  sign-in, no panel. Bookmarks / Collections / Gallery live only in
+  the signed-in account panel (see sutekka-library-ux.md); Cart lives
+  in the nav's user area, and the fallback keeps it reachable as a
+  plain #/cart link (no count badge — the badge needs the nav). -->
+<header id="gobble-nav" class="top">
   <div class="top-inner">
     <a class="wordmark" href="#/"><img src="brand/logo/logo-g.svg" alt="" width="40" height="40"><span class="wordmark-text">Gobblemon</span></a>
-    <nav class="topnav" aria-label="Main navigation" data-i18n-aria="nav.main">
+    <nav class="topnav" aria-label="Main navigation">
       <a href="https://gobblemon.com"><i class="fi fi-br-home"></i><span class="nav-label">Gobblemon</span></a>
       <a href="https://comics.gobblemon.com"><i class="fi fi-br-comment"></i><span class="nav-label">Sixth Panel</span></a>
       <a href="#/" data-nav="home" class="active"><i class="fi fi-br-sticker"></i><span class="nav-label">Sutekka</span></a>
-      <a href="#/about" data-nav="about"><i class="fi fi-br-info"></i><span class="nav-label" data-i18n="nav.about">About</span></a>
+      <a href="#/about" data-nav="about"><i class="fi fi-br-info"></i><span class="nav-label">About</span></a>
     </nav>
-    <!-- User area: Cart is a secondary affordance here, not a nav item
-      (see sutekka-library-ux.md) — beside Sign in / the avatar, on
-      the user side of the divider. Bookmarks / Collections / Gallery
-      live only in the avatar dropdown (renderAuthArea), with the
-      Bookmarks/Collections badges — and the language switch lives
-      there too (account panel), not in the header, so the user area
-      is the last item in the header. The static shell below is the
-      signed-out panel; renderAuthArea rebuilds it for both states. -->
-    <span class="user-area">
-      <button type="button" id="cartBtn" class="nav-cart-btn" data-i18n-aria="nav.cart"><i class="fi fi-br-shopping-bag"></i><span class="nav-label" data-i18n="nav.cart">Cart</span><span id="cartCount" class="cart-count" hidden>0</span></button>
-      <span id="authArea"><details class="user-menu"><summary><i class="fi fi-br-user"></i><span class="nav-label" data-i18n="nav.signIn">Sign in</span><i class="fi fi-br-angle-down"></i></summary><div class="user-menu-list"><a href="#/login" data-i18n="nav.signIn">Sign in</a><hr><p class="panel-heading" data-i18n="auth.language">Language</p><div class="panel-lang" role="group" data-i18n-aria="auth.language" aria-label="Language"><button type="button" data-uilang="en" class="active" aria-pressed="true">EN</button><button type="button" data-uilang="zh" aria-pressed="false">中文</button></div></div></details></span>
-    </span>
+    <span class="user-area"><a href="#/cart">Cart</a> <a href="#/login">Sign in</a></span>
   </div>
 </header>
 
@@ -228,7 +251,12 @@
   <p>Sticker Showcase · gobblemon.com — <span data-i18n="foot.tagline">current affairs, in stickers.</span> · <a href="#/about" data-i18n="foot.feedback">Send feedback</a> · Icons: Uicons by <a href="https://www.flaticon.com/uicons">Flaticon</a> · Decorative stickers by <a href="https://www.flaticon.com/authors/stickers">Stickers</a> on Flaticon</p>
 </footer>
 
-<script src="app.js?v=56" defer></script>
+<!-- Shared navbar (hub-owned): defer keeps document order, so nav.js
+  runs before app.js and window.GobbleNav exists when initNav() runs.
+  If the hub asset fails, app.js guards every GobbleNav call and the
+  static fallback header above stays. -->
+<script src="https://gobblemon.com/brand/nav/nav.js?v=1" defer></script>
+<script src="app.js?v=57" defer></script>
 
 <div id="columnModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="columnModalTitle">
   <div class="modal-backdrop" id="columnModalBackdrop"></div>

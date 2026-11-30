@@ -45,63 +45,13 @@ img { max-width: 100%; display: block; }
 }
 .skip-link:focus { top: 12px; color: var(--bg); }
 
-.top {
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  position: sticky; top: 0; z-index: 10;
-}
-.top-inner {
-  /* 1220, not the 1060 page grid: the shared navbar core
-   * (Gobblemon / Sixth Panel / Sutekka, 2026-11-30) adds nav items
-   * on top of the brand, and the header must hold them on one row
-   * at 1280px without About dropping to a second row (seen
-   * 2026-11-27). Bookmarks / Collections / Cart left the topnav
-   * 2026-11-30 (see sutekka-library-ux.md), so 1220px now has
-   * slack — kept as-is, shrinking it is cosmetic churn. */
-  max-width: 1220px; margin: 0 auto; padding: 14px 16px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-}
-/* Wordmark: the Classic G logo (brand/logo/logo-g.svg) + the name in
- * Nunito 800, uppercase — the shared Gobblemon navbar spec v1. The
- * old text-only brand is retired from the header. */
-.wordmark {
-  display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
-  text-decoration: none;
-}
-.wordmark img { display: block; height: 40px; width: 40px; }
-.wordmark-text {
-  font: 800 20px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
-  white-space: nowrap;
-}
-/* Every nav item carries an icon (Flaticon UICONS Bold Rounded):
- * icon + label on desktop; on phones the labels stay visible and
- * the row swipes left/right (see the 719px rule below). Below
- * 1160px the labels hide and the header stays one row. */
-/* 14px, not 18px: five nav items + the user area must fit on one
- * row at 1280px — at 18px the nav's natural width passes the
- * content width and About drops to a second row at 1280px, the
- * defect the .top-inner width was sized to avoid (2026-11-27).
- * nowrap keeps labels and "Sign in" on one line when the header is
- * squeezed instead of wrapping mid-word. */
-/* The nav is a flex row, not a run of inline links: the newlines
- * between the <a> tags in the markup would otherwise add a
- * ~4px whitespace gap after every item, and the fifth item
- * (About) then pushes onto a second row at 1280px.
- * wrap stays on so a squeezed header degrades by wrapping the
- * nav instead of overflowing (the 719px rule below relies on
- * this being flex already). flex-shrink: 0: the nav is the one
- * header item that must never be squeezed — squeezing it wraps
- * About (seen 2026-11-28: a 17px squeeze at 1280px); the brand
- * and the user area absorb a squeeze instead, and below the
- * 1160px label breakpoint the nav is icon-only and tiny. */
-.topnav { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
-.topnav a { margin-left: 14px; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; white-space: nowrap; }
-.topnav a:hover { color: var(--accent); }
-.topnav a.active { color: var(--accent); font-weight: 800; }
-.topnav .fi, .user-area .fi { font-size: 18px; line-height: 1; width: 18px; height: 18px; }
-/* The fixed box keeps the tap target even if the icon font fails
- * to load — without it the button collapses to nothing. */
+/* Header: owned by the hub's shared navbar (nav.css, loaded from
+ * https://gobblemon.com/brand/nav/nav.css?v=1) — it carries the full
+ * base header rules plus the ≤719px labelled swipeable second-row
+ * rules. This file keeps ONLY the ≤1160px tablet icon-only rule
+ * below, which targets the nav-rendered .topnav/.user-area classes.
+ * The .skip-link rules above stay: the skip link is host markup
+ * outside the header. */
 
 .view { max-width: 1060px; margin: 0 auto; padding: 20px 16px 40px; }
 .intro h1 { font-size: 1.6rem; margin: 6px 0 4px; line-height: 1.3; }
@@ -128,11 +78,11 @@ img { max-width: 100%; display: block; }
   background: var(--text); color: var(--bg); border-color: var(--text);
 }
 /* The UI-language switch used to be a segmented pill in the header
-   (last, after the user area). It now lives inside the account
-   panel (renderAuthArea, .panel-lang below) — the header carries
-   no language pill, so the user area is the last header element.
-   The content-language filter (All / 中文 / EN) in the controls
-   row is a different control (state.lang, data-lang) and stays. */
+   (last, after the user area). It now lives inside the shared nav's
+   account panel — the header carries no language pill, so the user
+   area is the last header element. The content-language filter
+   (All / 中文 / EN) in the controls row is a different control
+   (state.lang, data-lang) and stays. */
 .chips, .topics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .topics button { font-size: 0.85rem; padding: 5px 11px; }
 .count { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
@@ -440,62 +390,6 @@ body.modal-open { overflow: hidden; }
 .sticker-modal-ja { font-size: 1.25rem; font-weight: 700; text-align: center; margin: 4px 0 0; }
 .sticker-modal-zh { color: var(--muted); text-align: center; margin: 2px 0 12px; }
 
-/* ---------- user area: cart button + avatar + dropdown, separate from the nav ---------- */
-.topnav { margin-left: auto; }
-.user-area { display: flex; align-items: center; gap: 12px; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); }
-.user-area #authArea > a { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; white-space: nowrap; }
-.user-area #authArea > a:hover { color: var(--accent); }
-/* Cart is a secondary affordance in the user area, not a nav item
- * (see sutekka-library-ux.md): same 15px/600 type and icon as the
- * nav, but it sits on the user side of the divider with its count
- * badge, and it never takes the active state. */
-.user-area .nav-cart-btn { background: none; border: none; padding: 0; font: 600 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.user-area .nav-cart-btn:hover { color: var(--accent); }
-.user-menu { position: relative; }
-.user-menu summary {
-  display: flex; align-items: center; gap: 8px; cursor: pointer;
-  list-style: none; padding: 4px 6px; border-radius: 999px;
-}
-.user-menu summary::-webkit-details-marker { display: none; }
-.user-menu summary:hover { background: var(--accent-soft); }
-.user-menu-list {
-  position: absolute; right: 0; top: calc(100% + 8px); min-width: 180px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); padding: 6px; z-index: 20;
-}
-.user-menu-list a {
-  display: block; padding: 12px 10px; border-radius: 8px;
-  color: var(--text); text-decoration: none;
-}
-.user-menu-list a:hover { background: var(--accent-soft); color: var(--text); }
-/* The Bookmarks / Collections count badges live in the dropdown
- * now (renderAuthArea): right-aligned so the label stays put. */
-.user-menu-list .nav-count { float: right; margin-top: 1px; }
-.user-menu-list hr { border: none; border-top: 1px solid var(--border); margin: 6px 0; }
-/* Language inside the account panel (Google-style): the same
- * segmented pill the header used to carry (EN | 中文, active
- * language the dark segment), now a row in the dropdown. */
-.user-menu-list .panel-heading {
-  margin: 6px 10px 8px; font-size: 0.8rem; font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
-}
-.user-menu-list .panel-lang {
-  display: flex; border: 1px solid var(--border); border-radius: 999px;
-  overflow: hidden; background: var(--surface); margin: 0 6px 6px;
-}
-.user-menu-list .panel-lang button {
-  flex: 1; border: 0; background: transparent; color: var(--muted);
-  font-size: 0.85rem; font-weight: 700;
-  font-family: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
-  padding: 0 12px; min-height: 44px; cursor: pointer; white-space: nowrap;
-}
-.user-menu-list .panel-lang button.active { background: var(--text); color: var(--bg); }
-.auth-avatar-fallback {
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent); color: #fff; font-weight: 700; font-size: 0.85rem;
-}
-.auth-avatar { width: 24px; height: 24px; border-radius: 50%; }
-.auth-name { font-size: 0.95rem; max-width: 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn {
   display: inline-block; padding: 10px 18px; font-size: 1rem; cursor: pointer;
   border: 1px solid var(--border); border-radius: 999px;
@@ -569,31 +463,9 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   #mobileSaveBtn[data-bookmarked="true"] .fi { color: var(--accent); }
   /* The fixed bar would cover the last of the reader — leave room. */
   #reader { padding-bottom: 92px; }
-  /* Header: two tidy rows — brand + user area on top, labelled
-   * nav below, swiping left/right (Google-style: service names
-   * stay visible, the row scrolls with a hidden scrollbar). No
-   * dangling divider: the user menu shows the avatar only on
-   * phones — the name is too long for one row — and the user-area
-   * border goes away. */
-  .top-inner { flex-wrap: wrap; }
-  .user-area { margin-left: auto; padding-left: 0; border-left: none; }
-  .user-menu .auth-name { display: none; }
-  /* Phones: the 40px G alone identifies the site — the wordmark
-   * text hides, same as the hub. */
-  .wordmark-text { display: none; }
-  .topnav {
-    order: 3; flex-basis: 100%; margin-left: 0; padding-top: 8px;
-    display: flex; flex-wrap: nowrap; justify-content: flex-start;
-    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
-  }
-  .topnav::-webkit-scrollbar { display: none; }
-  .topnav a { margin: 0 12px 0 0; flex: 0 0 auto; min-width: 44px; min-height: 44px; scroll-snap-align: start; white-space: nowrap; }
-  .topnav a:last-child { margin-right: 0; }
-  .user-area .nav-cart-btn, .user-menu summary { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
-  /* Phones: the user-area labels hide (icon / avatar only); the
-   * nav labels stay visible — the row scrolls instead. */
-  .user-area .nav-label { display: none; }
+  /* ≤719px header rules (labelled swipeable second row, wordmark
+   * text hidden, user-area labels hidden) live in the shared
+   * nav.css now — not here. */
 }
 
 /* Narrow desktop (split windows, small laptops): the labelled nav
@@ -633,15 +505,6 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 .download-list a { color: var(--accent); }
 .find-order { margin-top: 28px; }
 .find-order input { display: block; width: 100%; max-width: 420px; margin-bottom: 8px; }
-.nav-count, .cart-count {
-  display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 2px;
-  border-radius: 10px; background: var(--accent); color: #fff;
-  font-size: 12px; line-height: 1.5; text-align: center; vertical-align: 1px;
-}
-/* An author display rule beats the [hidden] default, so the badge
- * needs its own hidden rule or it shows "0" on an empty cart. */
-.cart-count[hidden], .nav-count[hidden] { display: none; }
-
 /* Pack progress bar (cart page): the threshold nudge. */
 .pack-bar { height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; margin: 8px 0; }
 .pack-bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
