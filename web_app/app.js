@@ -333,27 +333,21 @@
       body.innerHTML = '<p>' + t('login.notSetup') + '</p>';
       return;
     }
+    // Sign-in happens on the hub (PLAN_SSO.md Phase 1, D1 hub-only):
+    // this site holds no Google provider and cannot mint a session.
+    // The hub's own sign-in page handles its CSRF token itself, so
+    // no cross-origin CSRF fetch is needed here — a plain link with
+    // callbackUrl brings the user straight back, already signed in.
+    // (A form POST to the hub would need the hub's CSRF token, which
+    // cannot be fetched cross-origin, and Auth.js's default redirect
+    // callback would drop a cross-origin callbackUrl — the hub
+    // allows https *.gobblemon.com returns; see gobblemon
+    // api/_lib/auth.js.)
+    var hubSignin = 'https://gobblemon.com/api/auth/signin?callbackUrl=' +
+      encodeURIComponent(location.href);
     body.innerHTML = '<p>' + t('login.intro') + '</p>' +
-      '<form id="googleSigninForm" method="POST" action="/api/auth/signin/google">' +
-      '<input type="hidden" name="csrfToken" value="">' +
-      '<input type="hidden" name="callbackUrl" value="/">' +
-      '<button class="btn" type="submit" disabled>' + t('login.google') + '</button></form>' +
+      '<p><a class="btn" href="' + hubSignin + '">' + t('login.google') + '</a></p>' +
       '<p class="meta">' + t('login.googleNote') + '</p>';
-    // Auth.js v5 signs in by POST with a CSRF token (a plain GET link to
-    // /api/auth/signin/google is not a sign-in). Fetch the token first;
-    // the fetch also sets the CSRF cookie the POST is checked against.
-    fetch('/api/auth/csrf', { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var f = $('googleSigninForm');
-        if (!f) return;
-        f.querySelector('input[name="csrfToken"]').value = d.csrfToken || '';
-        f.querySelector('button[type="submit"]').disabled = false;
-      })
-      .catch(function () {
-        var f = $('googleSigninForm');
-        if (f) f.querySelector('button[type="submit"]').disabled = false;
-      });
   }
 
   /* ---------- profile + preferences ---------- */

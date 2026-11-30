@@ -7,7 +7,13 @@
 // api/_lib/require-user.js) and never trust a client-sent userId.
 "use strict";
 
-const { isAuthConfigured, getAuthConfig, loadAuthCore, getRequestBaseUrl } = require("./auth");
+const {
+  isAuthConfigured,
+  getAuthConfig,
+  loadAuthCore,
+  getRequestBaseUrl,
+  dedupeSessionCookieHeader,
+} = require("./auth");
 
 /**
  * @param {import("http").IncomingMessage} req
@@ -20,7 +26,12 @@ async function getSessionFromRequest(req, deps = {}) {
   const config = deps.config || (await getAuthConfig());
   const url = getRequestBaseUrl(req) + "/api/auth/session";
   const headers = new Headers();
-  if (req.headers.cookie) headers.set("cookie", req.headers.cookie);
+  if (req.headers.cookie) {
+    // A browser that still holds the pre-SSO host-only cookie sends
+    // the session name twice; keep the newest (the shared domain
+    // cookie) — see dedupeSessionCookieHeader in ./auth.
+    headers.set("cookie", dedupeSessionCookieHeader(req.headers.cookie).header);
+  }
   const webReq = new Request(url, { method: "GET", headers });
   const webRes = await authFn(webReq, config);
   if (!webRes.ok) return null;

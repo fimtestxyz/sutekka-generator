@@ -1,13 +1,21 @@
-// Auth handler + session tests. The real @auth/core is never
-// loaded here — a fake auth function is injected via `deps`, so
-// these run with no database and no Google client.
+// Auth handler + session tests (PLAN_SSO.md Phase 1).
+// Some tests inject a fake auth function via `deps` and run with
+// no database and no Google client; the "real Auth core" tests run
+// the real @auth/core with a dummy DATABASE_URL (no connection is
+// ever made — JWT session reads never touch the database).
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
-import { isAuthConfigured, authHandler, getAuthConfig } from "../api/_lib/auth.js";
+import {
+  isAuthConfigured,
+  authHandler,
+  getAuthConfig,
+  sessionCookieDomain,
+  dedupeSessionCookieHeader,
+} from "../api/_lib/auth.js";
 import { getSessionFromRequest } from "../api/_lib/session.js";
 
-const ENV_KEYS = ["DATABASE_URL", "AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"];
+const ENV_KEYS = ["DATABASE_URL", "AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "AUTH_URL"];
 const savedEnv = {};
 for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
 
@@ -81,6 +89,15 @@ describe("isAuthConfigured", () => {
     process.env.AUTH_SECRET = "x";
     assert.equal(isAuthConfigured(), false);
   });
+
+  it("is true with only DATABASE_URL + AUTH_SECRET (no Google vars)", () => {
+    // PLAN_SSO.md Phase 1: this site no longer talks to Google, so
+    // the Google credentials are not required for auth to work.
+    clearAuthEnv();
+    process.env.DATABASE_URL = "postgresql://placeholder:placeholder@placeholder-host:5432/sutekka";
+    process.env.AUTH_SECRET = "test-secret-not-real";
+    assert.equal(isAuthConfigured(), true);
+  });
 });
 
 describe("authHandler", () => {
@@ -141,8 +158,43 @@ describe("auth basePath (regression: live 400 Bad request. 2026-11-26)", () => {
     // No session cookie: Auth.js returns JSON null (not {}).
     assert.equal(JSON.parse(await res.body()), null);
   });
+});
 
-  it("real Auth core redirects a POST /api/auth/signin/google to Google", async () => {
+describe("hub-only verifier (PLAN_SSO.md Phase 1, D1)", () => {
+  it("getAuthConfig has no providers", async () => {
+    setAuthEnv();
+    const config = await getAuthConfig();
+    assert.deepEqual(config.providers, []);
+  });
+
+  it("session is JWT with an explicit 30-day sliding lifetime (D2/D5)", async () => {
+    setAuthEnv();
+    const config = await getAuthConfig();
+    assert.equal(config.session.strategy, "jwt");
+    assert.equal(config.session.maxAge, 30 * 24 * 60 * 60);
+    assert.equal(config.session.updateAge, 24 * 60 * 60);
+  });
+
+  it("jwt callback carries uid + name + image; session callback copies them", async () => {
+    setAuthEnv();
+    const config = await getAuthConfig();
+    const token = await config.callbacks.jwt({
+      token: {},
+      user: { id: "u1", name: "Test", image: "https://example.com/pic.png" },
+    });
+    assert.equal(token.uid, "u1");
+    assert.equal(token.name, "Test");
+    assert.equal(token.image, "https://example.com/pic.png");
+    const session = await config.callbacks.session({
+      session: { user: {} },
+      token: { uid: "u1", name: "Test", image: "https://example.com/pic.png" },
+    });
+    assert.equal(session.user.id, "u1");
+    assert.equal(session.user.name, "Test");
+    assert.equal(session.user.image, "https://example.com/pic.png");
+  });
+
+  it("real Auth core does NOT redirect a POST /api/auth/signin/google to Google", async () => {
     setAuthEnv();
     // Step 1: fetch the CSRF token (sets the CSRF cookie too).
     const csrfRes = mockRes();
@@ -152,9 +204,9 @@ describe("auth basePath (regression: live 400 Bad request. 2026-11-26)", () => {
     assert.equal(typeof csrfToken, "string");
     const setCookie = csrfRes.headers["set-cookie"];
     const csrfCookie = (Array.isArray(setCookie) ? setCookie[0] : setCookie).split(";")[0];
-    // Step 2: POST the sign-in form the way the login page does
-    // (a plain GET link to /api/auth/signin/google is NOT a sign-in
-    // in Auth.js v5 — it renders the sign-in page instead).
+    // Step 2: POST the sign-in form the way the old login page did.
+    // With no Google provider this site cannot mint a session: the
+    // request must NOT reach accounts.google.com.
     const res = mockRes();
     await authHandler(
       mockReq({
@@ -170,10 +222,119 @@ describe("auth basePath (regression: live 400 Bad request. 2026-11-26)", () => {
       res,
     );
     assert.equal(res.statusCode, 302);
-    assert.match(
-      res.headers.location,
-      /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/,
+    assert.doesNotMatch(res.headers.location, /accounts\.google\.com/);
+    assert.match(res.headers.location, /\/api\/auth\/error\?error=Configuration/);
+  });
+
+  it("real Auth core still serves sign-out with no providers", async () => {
+    setAuthEnv();
+    const csrfRes = mockRes();
+    await authHandler(mockReq({ url: "/api/auth/csrf", headers: { host: "example.test" } }), csrfRes);
+    const { csrfToken } = JSON.parse(await csrfRes.body());
+    const setCookie = csrfRes.headers["set-cookie"];
+    const csrfCookie = (Array.isArray(setCookie) ? setCookie[0] : setCookie).split(";")[0];
+    const res = mockRes();
+    await authHandler(
+      mockReq({
+        method: "POST",
+        url: "/api/auth/signout?callbackUrl=%2F",
+        headers: {
+          host: "example.test",
+          "content-type": "application/x-www-form-urlencoded",
+          cookie: csrfCookie,
+        },
+        body: `csrfToken=${encodeURIComponent(csrfToken)}&callbackUrl=%2F`,
+      }),
+      res,
     );
+    assert.equal(res.statusCode, 302);
+    assert.match(res.headers.location, /example\.test\/$/);
+  });
+});
+
+describe("sessionCookieDomain", () => {
+  it("is .gobblemon.com for the hub and for subdomains", () => {
+    process.env.AUTH_URL = "https://gobblemon.com";
+    assert.equal(sessionCookieDomain(), ".gobblemon.com");
+    process.env.AUTH_URL = "https://sutekka.gobblemon.com";
+    assert.equal(sessionCookieDomain(), ".gobblemon.com");
+  });
+
+  it("is undefined off gobblemon.com (localhost, preview, unset, garbage)", () => {
+    process.env.AUTH_URL = "http://localhost:3000";
+    assert.equal(sessionCookieDomain(), undefined);
+    process.env.AUTH_URL = "https://comic-generator-sso.vercel.app";
+    assert.equal(sessionCookieDomain(), undefined);
+    delete process.env.AUTH_URL;
+    assert.equal(sessionCookieDomain(), undefined);
+    process.env.AUTH_URL = "not a url";
+    assert.equal(sessionCookieDomain(), undefined);
+  });
+});
+
+describe("dedupeSessionCookieHeader", () => {
+  const NAME = "__Secure-authjs.session-token";
+
+  it("leaves a header without session cookies alone", () => {
+    assert.deepEqual(dedupeSessionCookieHeader(undefined), {
+      header: undefined,
+      clearedNames: [],
+    });
+    assert.deepEqual(dedupeSessionCookieHeader("a=1; b=2"), {
+      header: "a=1; b=2",
+      clearedNames: [],
+    });
+    assert.deepEqual(dedupeSessionCookieHeader(`${NAME}=only`), {
+      header: `${NAME}=only`,
+      clearedNames: [],
+    });
+  });
+
+  it("keeps the last occurrence of a duplicated session cookie", () => {
+    const out = dedupeSessionCookieHeader(`${NAME}=stale; other=1; ${NAME}=valid`);
+    assert.equal(out.header, `other=1; ${NAME}=valid`);
+    assert.deepEqual(out.clearedNames, [NAME]);
+  });
+
+  it("dedupes chunked cookies per chunk name", () => {
+    const out = dedupeSessionCookieHeader(
+      `${NAME}.0=AAA; ${NAME}.0=BBB; ${NAME}.1=CCC; other=1`,
+    );
+    assert.equal(out.header, `${NAME}.0=BBB; ${NAME}.1=CCC; other=1`);
+    assert.deepEqual(out.clearedNames, [`${NAME}.0`]);
+  });
+
+  it("dedupes the non-__Secure- name too and ignores other duplicates", () => {
+    const out = dedupeSessionCookieHeader("authjs.session-token=old; authjs.session-token=new; a=1; a=2");
+    assert.equal(out.header, "authjs.session-token=new; a=1; a=2");
+    assert.deepEqual(out.clearedNames, ["authjs.session-token"]);
+  });
+
+  it("authHandler passes the deduped header on and clears the stale cookie", async () => {
+    setAuthEnv();
+    let receivedCookie = null;
+    const fakeAuth = async (webReq) => {
+      receivedCookie = webReq.headers.get("cookie");
+      const headers = new Headers({ "content-type": "application/json" });
+      headers.append("set-cookie", "a=1; Path=/; HttpOnly");
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+    };
+    const res = mockRes();
+    await authHandler(
+      mockReq({
+        headers: {
+          host: "example.test",
+          cookie: `${NAME}=stale; other=1; ${NAME}=valid`,
+        },
+      }),
+      res,
+      { authFn: fakeAuth, config: {} },
+    );
+    assert.equal(receivedCookie, `other=1; ${NAME}=valid`);
+    assert.deepEqual(res.headers["set-cookie"], [
+      "a=1; Path=/; HttpOnly",
+      `${NAME}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+    ]);
   });
 });
 
@@ -202,6 +363,25 @@ describe("getSessionFromRequest", () => {
     assert.equal(requestedUrl, "https://example.test/api/auth/session");
     assert.equal(requestedCookie, "session=abc");
     assert.deepEqual(session, { user: { id: "u1", name: "Test", email: "t@example.com" } });
+  });
+
+  it("dedupes a duplicated session cookie before the session read", async () => {
+    setAuthEnv();
+    let requestedCookie = null;
+    const fakeAuth = async (webReq) => {
+      requestedCookie = webReq.headers.get("cookie");
+      return new Response(
+        JSON.stringify({ user: { id: "u1" } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+    const name = "__Secure-authjs.session-token";
+    const session = await getSessionFromRequest(
+      mockReq({ headers: { host: "example.test", cookie: `${name}=stale; other=1; ${name}=valid` } }),
+      { authFn: fakeAuth, config: {} },
+    );
+    assert.equal(requestedCookie, `other=1; ${name}=valid`);
+    assert.deepEqual(session, { user: { id: "u1" } });
   });
 
   it("returns null when the session endpoint is not ok or has no user", async () => {

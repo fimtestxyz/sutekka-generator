@@ -20,7 +20,7 @@
  *
  * /api/* is never cached: likes and comments are live data.
  */
-var CACHE = 'sticker-showcase-v48';
+var CACHE = 'sticker-showcase-v49';
 var CORE = ['/', '/index.html', '/app.js?v=46', '/styles.css?v=39', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json', '/data/i18n/zh.json', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
