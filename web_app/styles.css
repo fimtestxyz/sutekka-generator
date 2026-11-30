@@ -1,11 +1,21 @@
 /* Comic Showcase — mobile-first, paper-like, comics carry the colour. */
+/* Header type is Nunito (shared Gobblemon navbar spec v1): the
+ * variable font is staged at brand/fonts/nunito-variable.woff2 and
+ * falls back to system-ui if the file is absent. */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("brand/fonts/nunito-variable.woff2") format("woff2");
+}
 :root {
-  --bg: #faf7f0;
+  --bg: #f7f3ea;
   --surface: #fffdf8;
-  --text: #1d1a16;
-  --muted: #6f6a61;
-  --border: #e5ded0;
-  --accent: #b3402a;
+  --text: #3a3129;
+  --muted: #6b6259;
+  --border: #e3dcc9;
+  --accent: #e2543e;
   --accent-soft: #f6e8e4;
   --ok: #2e7d4f;
   --radius: 10px;
@@ -22,34 +32,57 @@ body {
 a { color: var(--accent); }
 img { max-width: 100%; display: block; }
 
+/* Skip link: hidden until keyboard focus, then a visible pill. */
+.skip-link {
+  position: absolute; left: 16px; top: -60px; z-index: 20;
+  background: var(--text); color: var(--bg);
+  font: 700 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  padding: 12px 18px; border-radius: 999px;
+  text-decoration: none; transition: top 0.15s ease;
+}
+.skip-link:focus { top: 12px; color: var(--bg); }
+
 .top {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   position: sticky; top: 0; z-index: 10;
 }
 .top-inner {
-  /* 1160, not the 1060 page grid: three inline count badges (cart +
+  /* 1220, not the 1060 page grid: three inline count badges (cart +
    * bookmarks + collections) need the extra ~60px, or the nav wraps
    * and About drops to a second row at 1280px (seen 2026-11-27) —
-   * and the eighth nav item (Gobblemon, 2026-11-28) needs 40px
-   * more on top of that. */
-  max-width: 1160px; margin: 0 auto; padding: 14px 16px;
+   * and the shared navbar core (Gobblemon / Sixth Panel / Sutekka,
+   * 2026-11-30) adds one more nav item on top of that. */
+  max-width: 1220px; margin: 0 auto; padding: 14px 16px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.brand { font-weight: 800; font-size: 1.15rem; color: var(--text); text-decoration: none; white-space: nowrap; }
+/* Wordmark: the Classic G logo (brand/logo/logo-g.svg) + the name in
+ * Nunito 800, uppercase — the shared Gobblemon navbar spec v1. The
+ * old text-only brand is retired from the header. */
+.wordmark {
+  display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
+  text-decoration: none;
+}
+.wordmark img { display: block; height: 40px; width: 40px; }
+.wordmark-text {
+  font: 800 20px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
+  white-space: nowrap;
+}
 /* Every nav item carries an icon (Flaticon UICONS Bold Rounded):
  * icon + label on desktop, icon only on phones (see the 719px
  * rule below — labels hide where space is tight). */
-/* 14px, not 18px: the eighth nav item (Gobblemon, added
- * 2026-11-28) needs the room — at 18px the nav's natural width
- * passes the content width and About drops to a second row at
- * 1280px, the defect the .top-inner width was sized to avoid
+/* 14px, not 18px: the shared navbar core (Gobblemon / Sixth Panel /
+ * Sutekka, 2026-11-30) adds a ninth nav item — at 18px the nav's
+ * natural width passes the content width and About drops to a second
+ * row at 1280px, the defect the .top-inner width was sized to avoid
  * (2026-11-27). nowrap keeps labels and "Sign in" on one line
  * when the header is squeezed instead of wrapping mid-word. */
 /* The nav is a flex row, not a run of inline links: the newlines
  * between the <a> tags in the markup would otherwise add a
- * ~4px whitespace gap after every item, and the eighth item
- * (Gobblemon) then pushes About onto a second row at 1280px.
+ * ~4px whitespace gap after every item, and the ninth item
+ * (Sutekka, shared core 2026-11-30) then pushes About onto a second
+ * row at 1280px.
  * wrap stays on so a squeezed header degrades by wrapping the
  * nav instead of overflowing (the 719px rule below relies on
  * this being flex already). flex-shrink: 0: the nav is the one
@@ -58,10 +91,10 @@ img { max-width: 100%; display: block; }
  * and the user area absorb a squeeze instead, and below the
  * 1160px label breakpoint the nav is icon-only and tiny. */
 .topnav { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
-.topnav a, .topnav .nav-cart-btn { margin-left: 14px; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.topnav a, .topnav .nav-cart-btn { margin-left: 14px; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; white-space: nowrap; }
 .topnav .nav-cart-btn { background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
 .topnav a:hover, .topnav .nav-cart-btn:hover { color: var(--accent); }
-.topnav a.active { color: var(--accent); font-weight: 700; }
+.topnav a.active { color: var(--accent); font-weight: 800; }
 .topnav .fi, .user-area .fi { font-size: 18px; line-height: 1; width: 18px; height: 18px; }
 /* The fixed box keeps the tap target even if the icon font fails
  * to load — without it the button collapses to nothing. */
@@ -102,6 +135,7 @@ img { max-width: 100%; display: block; }
 .ui-lang-toggle button {
   border: 0; border-radius: 0; background: transparent;
   color: var(--muted); font-size: 0.85rem; font-weight: 700;
+  font-family: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
   padding: 8px 12px; white-space: nowrap;
 }
 .ui-lang-toggle button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
@@ -341,7 +375,7 @@ body.modal-open { overflow: hidden; }
 /* ---------- user area: avatar + dropdown, separate from the nav ---------- */
 .topnav { margin-left: auto; }
 .user-area { display: flex; align-items: center; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); }
-.user-area > a { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.user-area > a { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; white-space: nowrap; }
 .user-area > a:hover { color: var(--accent); }
 .user-menu { position: relative; }
 .user-menu summary {
@@ -448,6 +482,9 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   .top-inner { flex-wrap: wrap; }
   .user-area { margin-left: auto; padding-left: 0; border-left: none; }
   .user-menu .auth-name { display: none; }
+  /* Phones: the 40px G alone identifies the site — the wordmark
+   * text hides, same as the hub. */
+  .wordmark-text { display: none; }
   .topnav { order: 3; flex-basis: 100%; margin-left: 0; display: flex; justify-content: space-evenly; padding-top: 8px; }
   .topnav a, .topnav .nav-cart-btn { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
   /* Phones: icons only — the labels would push the row off-screen. */
@@ -458,9 +495,10 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
  * no longer fits next to the brand once three count badges sit inline,
  * so below 1160px the labels hide and the icons carry the counts —
  * the same icon-only treatment as phones, but the header stays on
- * one row instead of wrapping. 1160, not 1080: the eight-item
- * labelled nav needs ~1110px of content width, so labels only
- * show where the header is wide enough to hold them on one row. */
+ * one row instead of wrapping. 1160, not 1080: the nine-item
+ * labelled nav (shared core adds one, 2026-11-30) needs the full
+ * content width, so labels only show where the header is wide
+ * enough to hold them on one row. */
 @media (max-width: 1160px) {
   .topnav .nav-label, .user-area .nav-label { display: none; }
 }

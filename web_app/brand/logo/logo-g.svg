@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Gobblemon">
+  <!-- Classic G — primary Gobblemon logo, redrawn as vector from the
+       artwork board (artwork/02-brand-board-logo-variations.jpg).
+       Red #e2543e, yellow #f2c230 (brand/tokens.json). -->
+  <path d="M 145.2 51.5 A 77 77 0 1 0 164.7 109.7 L 166 78 L 94 78 A 16.5 16.5 0 0 0 94 111 L 132.3 111.0 A 45 45 0 1 1 121.4 72.9 Z" fill="#e2543e"/>
+  <polygon points="74,81 74,130 118,105" fill="#f2c230" stroke="#f2c230" stroke-width="4" stroke-linejoin="round"/>
+  <line x1="142" y1="10" x2="164" y2="28" stroke="#f2c230" stroke-width="9" stroke-linecap="round"/>
+  <line x1="156" y1="38" x2="178" y2="56" stroke="#f2c230" stroke-width="9" stroke-linecap="round"/>
+  </svg>
