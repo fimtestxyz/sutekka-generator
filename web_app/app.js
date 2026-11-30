@@ -345,15 +345,16 @@
     }
     // Sign-in happens on the hub (PLAN_SSO.md Phase 1, D1 hub-only):
     // this site holds no Google provider and cannot mint a session.
-    // The hub's own sign-in page handles its CSRF token itself, so
-    // no cross-origin CSRF fetch is needed here — a plain link with
-    // callbackUrl brings the user straight back, already signed in.
-    // (A form POST to the hub would need the hub's CSRF token, which
-    // cannot be fetched cross-origin, and Auth.js's default redirect
-    // callback would drop a cross-origin callbackUrl — the hub
-    // allows https *.gobblemon.com returns; see gobblemon
-    // api/_lib/auth.js.)
-    var hubSignin = 'https://gobblemon.com/api/auth/signin?callbackUrl=' +
+    // The hub's branded sign-in page handles its CSRF token itself,
+    // so no cross-origin CSRF fetch is needed here — a plain link
+    // with callbackUrl brings the user straight back, already
+    // signed in, to the page they came from. (A form POST to the
+    // hub would need the hub's CSRF token, which cannot be fetched
+    // cross-origin, and a link straight to
+    // /api/auth/signin/google is not a sign-in in Auth.js — a GET
+    // with a providerId throws UnknownAction, surfaced as a
+    // Configuration error page.)
+    var hubSignin = 'https://gobblemon.com/signin?callbackUrl=' +
       encodeURIComponent(location.href);
     body.innerHTML = '<p>' + t('login.intro') + '</p>' +
       '<p><a class="btn" href="' + hubSignin + '">' + t('login.google') + '</a></p>' +
