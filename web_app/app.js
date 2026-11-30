@@ -214,6 +214,16 @@
         .catch(function () { /* stay in static English for this language */ });
     }));
   }
+  // The promise for the dicts on this load, set by init(). First
+  // paint must not show raw i18n keys: t() returns the key itself
+  // while the dicts are still in flight, so the boot-time renders
+  // that write t() strings (chips, grid count, pack card, buy
+  // buttons, cart steppers) wait for it via afterDicts(). loadDicts()
+  // always resolves — a failed fetch is swallowed above — so waiting
+  // can never hang the page; offline, the renders run with the
+  // dicts unloaded exactly as they do today.
+  var dictsP = null;
+  function afterDicts(fn) { if (dictsP) dictsP.then(fn); else fn(); }
   // Re-render the dynamic text after a language switch, without
   // re-fetching what is already on the page where that is cheap:
   // the home grid rebuilds from state, the reader re-opens in place
@@ -223,7 +233,11 @@
   // order only — renderDownload() would restart the lookup poll
   // and reset its 404-retry counter, so it is never called here.
   // The admin is deliberately NOT re-rendered — it stays English
-  // in v1.
+  // in v1. The pack card and the set Buy button are dynamic too
+  // (renderPackCard / renderBuyButtons only run when the payment
+  // links load), so they are re-rendered here as well — otherwise
+  // a language switch leaves the pack description and the Buy
+  // button in the old language.
   function renderDynamicText() {
     renderChips();
     renderTopics();
@@ -234,6 +248,8 @@
     // counts until the next save/bookmark action.
     updateSavedBadges();
     renderCartButtons();
+    renderBuyButtons();
+    renderPackCard();
     if (!readerEl.hidden && state.currentSlug) {
       var y = window.scrollY || 0;
       openSet(state.currentSlug);
@@ -1281,13 +1297,17 @@
   function applyData(index, series) {
     state.sets = index.sets || [];
     state.series = (series && series.batches) || [];
-    renderChips();
-    renderTopics();
-    route();
+    // Hold the first render until the dicts arrive (see afterDicts):
+    // renderChips writes t('filter.all'), renderGrid writes
+    // t('grid.count.other'), and route() can open the reader, whose
+    // steppers write t('cart.addToCart') — all four flashed as raw
+    // keys on cold load before the dicts arrived.
+    afterDicts(function () { renderChips(); renderTopics(); route(); });
   }
 
   function init() {
-    loadDicts().then(function () { applyLang(resolveLang()); });
+    dictsP = loadDicts();
+    dictsP.then(function () { applyLang(resolveLang()); });
     var cached = loadCached();
     var indexP = fetchJson('data/index.json?v=' + DATA_V);
     var seriesP = fetchJson('data/series.json');
@@ -1304,7 +1324,7 @@
       }
     }).catch(function (err) {
       if (!cached) {
-        $('grid').innerHTML = '<p class="empty">' + t('grid.loadError') + '</p>';
+        afterDicts(function () { $('grid').innerHTML = '<p class="empty">' + t('grid.loadError') + '</p>'; });
         console.error(err);
       }
     });
@@ -1546,10 +1566,16 @@
   function loadLinks() {
     fetchJson('data/payment-links.json?v=' + LINKS_V).then(function (d) {
       state.links = d;
-      renderPackCard();
-      renderBuyButtons();
-      renderCartButtons();
-      if (state.currentSticker) renderStickerBuyBtn();
+      // The pack text (t('pack.text')) and the cart steppers
+      // (t('cart.addToCart')) flashed as raw keys when the links
+      // beat the dicts on cold load — hold them until the dicts
+      // arrive; applyLang() re-renders them on arrival anyway.
+      afterDicts(function () {
+        renderPackCard();
+        renderBuyButtons();
+        renderCartButtons();
+        if (state.currentSticker) renderStickerBuyBtn();
+      });
     }).catch(function () {
       /* Shop links unavailable — the Buy buttons stay hidden and
        * the rest of the site still works. */
@@ -1570,11 +1596,16 @@
           if (d.announcement) { ann.textContent = d.announcement; ann.hidden = false; }
           else ann.hidden = true;
         }
-        renderPackCard();
-        renderBuyButtons();
-        renderCartButtons();
-        if ((location.hash || '') === '#/gallery') renderGallery();
-        if (state.currentSticker) renderStickerBuyBtn();
+        // As in loadLinks(): the pack card, buy buttons and cart
+        // steppers write t() strings, so hold them until the dicts
+        // arrive instead of flashing raw keys.
+        afterDicts(function () {
+          renderPackCard();
+          renderBuyButtons();
+          renderCartButtons();
+          if ((location.hash || '') === '#/gallery') renderGallery();
+          if (state.currentSticker) renderStickerBuyBtn();
+        });
       })
       .catch(function () { /* settings unavailable — the shop stays open */ });
   }
@@ -3042,39 +3073,152 @@
    * record's column_md) as a modal overlay. */
 
   function mdInline(s) {
-    return esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   }
 
+  /* Backdrop reader: the column text is hand-written markdown-ish
+   * prose with hard-wrapped lines — a lone \n is a soft break and
+   * only a blank line starts a new block. The markers below are the
+   * ones the live catalogue actually uses (all five sets, checked
+   * 2026-12-01 against data/index.json @ 07427d6):
+   *   "# " / "## " headings ("# 专栏原文" in a column_source),
+   *   "### " sub-headings ("### 1. … —— 已核实"),
+   *   "一、/二、…" and "结语：" section lines in the columns,
+   *   "专栏标题：" / "专栏｜" / "专栏 · " / "精简摘要…" / "导语"
+   *   label lines, "- " / "· " / "N. " lists with one indented
+   *   level (" · " camps, " - " / " 1. " sub-points), "| … |"
+   *   tables (stakeholders, the ✅/⚠️ verdict table), "---" rules,
+   *   "Tags: …" trailers, `code` and **bold** (the brief's bold is
+   *   how it marks verified figures and dates). No set uses "> "
+   *   quotes yet; they render as quote blocks for future columns.
+   *   Every content string goes through esc() — nothing raw is
+   *   injected as HTML. */
   function mdToHtml(md) {
-    var out = [], inList = false;
-    function flushList() { if (inList) { out.push('</ul>'); inList = false; } }
-    String(md || '').split('\n').forEach(function (raw) {
+    var lines = String(md || '').split('\n');
+    var blocks = [];
+    var cur = null; // open para / list / quote / table block
+    var firstPara = true;
+    function close() { cur = null; }
+    function joinText(prev, next) {
+      // Hard wraps split mid-word in Latin ("Lauren\nTan") but not in
+      // Chinese ("说明，\n称与"), so rejoin with a space only between
+      // two Latin/digit characters.
+      if (/[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(next)) return prev + ' ' + next;
+      return prev + next;
+    }
+    lines.forEach(function (raw) {
+      var indented = /^\s/.test(raw);
       var line = raw.trim();
-      if (!line) { flushList(); return; }
-      if (line.indexOf('## ') === 0) { flushList(); out.push('<h3>' + mdInline(line.slice(3)) + '</h3>'); return; }
-      if (line.indexOf('### ') === 0) { flushList(); out.push('<h4>' + mdInline(line.slice(4)) + '</h4>'); return; }
-      if (line.indexOf('|') === 0) {
+      if (!line) { close(); return; }
+      var m;
+      if (/^(-{3,}|_{3,}|\*{3,})$/.test(line)) { close(); blocks.push({ kind: 'hr' }); return; }
+      if (line.indexOf('### ') === 0) { close(); blocks.push({ kind: 'h4', text: line.slice(4) }); return; }
+      if (line.indexOf('## ') === 0) { close(); blocks.push({ kind: 'h3', text: line.slice(3) }); return; }
+      if (line.indexOf('# ') === 0) { close(); blocks.push({ kind: 'h3', text: line.slice(2) }); return; }
+      if (line.indexOf('> ') === 0 || line === '>') {
+        var q = line === '>' ? '' : line.slice(2);
+        if (!cur || cur.kind !== 'quote') { cur = { kind: 'quote', paras: [q] }; blocks.push(cur); }
+        else cur.paras.push(q);
+        return;
+      }
+      if (line.charAt(0) === '|') {
         var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
         if (cells.length && cells.every(function (c) { return /^[:\- ]*$/.test(c); })) return;
-        flushList();
-        out.push('<p>' + (cells.length > 1 ? '<strong>' + esc(cells[0]) + '</strong> — ' + mdInline(cells.slice(1).join(' ')) : mdInline(cells[0] || '')) + '</p>');
+        if (!cur || cur.kind !== 'table') { cur = { kind: 'table', rows: [] }; blocks.push(cur); }
+        cur.rows.push(cells);
         return;
       }
-      if (line.indexOf('- ') === 0 || line.indexOf('· ') === 0) {
-        if (!inList) { out.push('<ul>'); inList = true; }
-        out.push('<li>' + mdInline(line.slice(2)) + '</li>');
+      if (line.indexOf('Tags:') === 0) {
+        close();
+        blocks.push({ kind: 'tags', tags: line.slice(5).split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean) });
         return;
       }
-      if (/^\d+[.、]\s/.test(line)) {
-        if (!inList) { out.push('<ul>'); inList = true; }
-        out.push('<li>' + mdInline(line.replace(/^\d+[.、]\s*/, '')) + '</li>');
+      if (/^(专栏标题：|专栏｜|专栏 · )/.test(line) || line === '精简摘要（关键信息全列）' || line === '导语') {
+        close(); blocks.push({ kind: 'kicker', text: line }); return;
+      }
+      if (/^[一二三四五六七八九十]+、/.test(line) || line.indexOf('结语：') === 0) {
+        close(); blocks.push({ kind: 'h4', text: line }); return;
+      }
+      if (/^.{1,10}：$/.test(line)) { close(); blocks.push({ kind: 'kicker', text: line }); return; }
+      m = line.match(/^(-|·)\s+(.*)$/);
+      var nm = line.match(/^(\d+)[.、]\s+(.*)$/);
+      if (m || nm) {
+        var item = {
+          text: m ? m[2] : nm[2],
+          ordered: !!nm,
+          num: nm ? parseInt(nm[1], 10) : 0,
+          level: indented ? 1 : 0
+        };
+        if (!cur || cur.kind !== 'list') { cur = { kind: 'list', items: [] }; blocks.push(cur); }
+        if (item.level === 1 && !cur.items.length) item.level = 0;
+        cur.items.push(item);
         return;
       }
-      flushList();
-      out.push('<p>' + mdInline(line) + '</p>');
+      if (cur && cur.kind === 'para') { cur.text = joinText(cur.text, line); return; }
+      if (cur && cur.kind === 'list') {
+        var last = cur.items[cur.items.length - 1];
+        last.text = joinText(last.text, line); return;
+      }
+      if (cur && cur.kind === 'quote') {
+        var paras = cur.paras;
+        paras[paras.length - 1] = joinText(paras[paras.length - 1], line); return;
+      }
+      cur = { kind: 'para', text: line, lede: firstPara };
+      firstPara = false;
+      blocks.push(cur);
     });
-    flushList();
-    return out.join('');
+    function renderList(items, level) {
+      var html = '', i = 0;
+      while (i < items.length) {
+        var ordered = items[i].ordered;
+        var tag = ordered ? 'ol' : 'ul';
+        var start = (ordered && items[i].num && items[i].num !== 1) ? ' start="' + items[i].num + '"' : '';
+        html += '<' + tag + start + '>';
+        while (i < items.length && items[i].level === level && items[i].ordered === ordered) {
+          var it = items[i]; i++;
+          var sub = [];
+          while (i < items.length && items[i].level > level) { sub.push(items[i]); i++; }
+          html += '<li>' + mdInline(it.text);
+          if (sub.length) html += renderList(sub, level + 1);
+          html += '</li>';
+        }
+        html += '</' + tag + '>';
+      }
+      return html;
+    }
+    function renderTable(rows) {
+      var head = rows[0], body = rows.slice(1);
+      var html = '<div class="col-table-wrap"><table class="col-table"><thead><tr>';
+      head.forEach(function (c) { html += '<th>' + mdInline(c) + '</th>'; });
+      html += '</tr></thead><tbody>';
+      body.forEach(function (r) {
+        html += '<tr>';
+        r.forEach(function (c) {
+          var cls = c.indexOf('✅') !== -1 ? ' class="col-ok"' : (c.indexOf('⚠') !== -1 ? ' class="col-warn"' : '');
+          html += '<td' + cls + '>' + mdInline(c) + '</td>';
+        });
+        html += '</tr>';
+      });
+      return html + '</tbody></table></div>';
+    }
+    return blocks.map(function (b) {
+      if (b.kind === 'h3') return '<h3>' + mdInline(b.text) + '</h3>';
+      if (b.kind === 'h4') return '<h4>' + mdInline(b.text) + '</h4>';
+      if (b.kind === 'hr') return '<hr class="col-hr">';
+      if (b.kind === 'kicker') return '<p class="col-kicker">' + mdInline(b.text) + '</p>';
+      if (b.kind === 'para') return '<p' + (b.lede ? ' class="col-lede"' : '') + '>' + mdInline(b.text) + '</p>';
+      if (b.kind === 'tags') return '<p class="col-tags">' + b.tags.map(function (tg) { return '<span class="col-tag">' + esc(tg) + '</span>'; }).join('') + '</p>';
+      if (b.kind === 'quote') {
+        var ps = b.paras.filter(function (p) { return p; });
+        if (!ps.length) return '';
+        return '<blockquote>' + ps.map(function (p) { return '<p>' + mdInline(p) + '</p>'; }).join('') + '</blockquote>';
+      }
+      if (b.kind === 'table') return renderTable(b.rows);
+      if (b.kind === 'list') return renderList(b.items, 0);
+      return '';
+    }).join('');
   }
 
   function openColumnModal() {
@@ -3082,13 +3226,15 @@
     if (!rec) return;
     $('columnModalTitle').textContent = rec.title;
     // The stored column text is the backdrop: it goes first, verbatim.
-    // The researched brief follows under its own heading.
+    // The researched brief follows under its own heading. Each gets a
+    // section card so the original column (red edge) and the brief
+    // (cream card, yellow edge) are unmistakable at a glance.
     var body = '';
     if (rec.column_source) {
-      body += '<h3>' + t('reader.column') + '</h3>' + mdToHtml(rec.column_source);
-      if (rec.column_md) body += '<h3>' + t('column.brief') + '</h3>' + mdToHtml(rec.column_md);
+      body += '<section class="col-section col-source"><h3>' + t('reader.column') + '</h3>' + mdToHtml(rec.column_source) + '</section>';
+      if (rec.column_md) body += '<section class="col-section col-brief"><h3>' + t('column.brief') + '</h3>' + mdToHtml(rec.column_md) + '</section>';
     } else {
-      body = mdToHtml(rec.column_md || t('column.empty'));
+      body = '<section class="col-section col-brief">' + mdToHtml(rec.column_md || t('column.empty')) + '</section>';
     }
     $('columnModalBody').innerHTML = body;
     $('columnModal').hidden = false;

@@ -17,6 +17,9 @@
   --border: #e3dcc9;
   --accent: #e2543e;
   --accent-soft: #f6e8e4;
+  --gold: #f2c230;
+  --peri: #c9ced9;
+  --cream: #f6e7cf;
   --ok: #2e7d4f;
   --radius: 10px;
 }
@@ -317,6 +320,80 @@ img { max-width: 100%; display: block; }
 .modal-body p { margin: 6px 0; }
 .modal-body ul { margin: 6px 0; padding-left: 20px; }
 .modal-body li { margin: 3px 0; }
+
+/* Column modal read mode: the backdrop text is long-form reading, so
+ * it gets real typographic hierarchy and colour-coding (hub tokens:
+ * paper #f7f3ea, ink #3a3129, red #e2543e, yellow #f2c230,
+ * periwinkle #c9ced9, cream #f6e7cf). All classes are scoped to
+ * .modal-body, so the sticker modal is untouched. */
+.modal-body .col-section { margin: 0 0 16px; padding: 14px 16px; border-radius: var(--radius); }
+.modal-body .col-section:last-child { margin-bottom: 0; }
+/* Source column vs researched brief, unmistakable at a glance: the
+ * original column is a paper card with a red edge; the brief is a
+ * cream card with a yellow edge. */
+.modal-body .col-source { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); }
+.modal-body .col-brief { background: var(--cream); border: 1px solid var(--border); border-left: 4px solid var(--gold); }
+.modal-body .col-section > h3 { margin: 0 0 8px; font-size: 1rem; letter-spacing: 0.02em; }
+.modal-body .col-source > h3 { color: var(--accent); }
+.modal-body .col-brief > h3 { color: var(--text); }
+/* Lede: the first paragraph of each section, larger and roomier. */
+.modal-body .col-lede { font-size: 1.06rem; line-height: 1.7; }
+/* Kicker: the column's own label lines ("专栏标题：…", "导语",
+ * "精简摘要…", "带走三句话：") — small and muted, not body text. */
+.modal-body .col-kicker { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.04em; margin: 10px 0 4px; }
+/* Content sub-headings (## … is an h3; ### … and the columns' 一、/二、…
+ * sections are h4): red so a long brief scans at a glance. */
+.modal-body .col-section h4 { color: var(--accent); }
+/* **bold** is how the brief marks verified figures and dates — red so
+ * they stand out while scanning. The source column has almost no
+ * bold, so red strongs also mark "this is the brief talking". */
+.modal-body strong { color: var(--accent); }
+/* `code` (arXiv ids, file names, Lean snippets): periwinkle tint. */
+.modal-body code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em; background: rgba(201, 206, 217, 0.45);
+  padding: 1px 5px; border-radius: 4px;
+}
+/* Blockquotes ("> " lines — no live set uses them yet): a cream block
+ * with the red accent edge. */
+.modal-body blockquote {
+  margin: 10px 0; padding: 10px 14px; background: var(--cream);
+  border-left: 4px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0;
+}
+.modal-body blockquote p { margin: 4px 0; }
+/* Horizontal rules ("---" between a column's 导语 and its body, and
+ * between the brief's verdict sections): a yellow divider. */
+.modal-body hr.col-hr { border: 0; border-top: 2px solid var(--gold); margin: 18px 0; }
+/* Real tables (stakeholders, the ✅/⚠️ verdict table): header on
+ * cream, verdict cells tinted — periwinkle for ✅ verified, yellow
+ * for ⚠️ partly verified. The wrapper scrolls sideways on phones. */
+.modal-body .col-table-wrap { overflow-x: auto; margin: 8px 0; }
+.modal-body table.col-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.modal-body .col-table th, .modal-body .col-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.modal-body .col-table th { background: var(--cream); }
+.modal-body .col-table td.col-ok { background: rgba(201, 206, 217, 0.35); }
+.modal-body .col-table td.col-warn { background: rgba(242, 194, 48, 0.30); }
+/* "Tags: …" trailer: pill chips, not a run-on sentence. */
+.modal-body .col-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.modal-body .col-tag {
+  display: inline-block; padding: 2px 10px; border: 1px solid var(--gold);
+  background: rgba(242, 194, 48, 0.16); border-radius: 999px; font-size: 0.85rem;
+}
+/* Numbered lists keep their numbers (the brief cites them: "见第 6 条"),
+ * and one nested level (" · " camps, " - " / " 1. " sub-points). */
+.modal-body ol { margin: 6px 0; padding-left: 22px; }
+.modal-body ol li { margin: 3px 0; }
+.modal-body ul ul, .modal-body ol ol, .modal-body ul ol, .modal-body ol ul { margin: 4px 0; }
+@media (max-width: 719px) {
+  /* Phones: the modal is already full-width; keep the reading cards
+   * roomy but not cramped, and the lede at body size. */
+  .modal-body .col-section { padding: 10px 12px; }
+  .modal-body .col-lede { font-size: 1rem; }
+}
+@media (prefers-color-scheme: dark) {
+  /* Cream cards would glare in dark mode; use the dark surface. */
+  .modal-body .col-brief, .modal-body blockquote, .modal-body .col-table th { background: #2b2620; }
+}
 body.modal-open { overflow: hidden; }
 
 /* Character sheet: collapsed by default, names under the image. */
