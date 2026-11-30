@@ -3,7 +3,6 @@
 // and comment content is stored raw (escaped only at render).
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import profileHandler from "../api/_lib/me-profile.js";
 import preferencesHandler from "../api/_lib/me-preferences.js";
 import commentsHandler from "../api/_lib/sticker-comments.js";
 import likeHandler from "../api/_lib/sticker-like.js";
@@ -58,30 +57,37 @@ describe("never trust a client-sent userId", () => {
     assert.equal(calls[0].userId, "u1");
   });
 
-  it("a profile PATCH with userId=victim updates only the session user", async () => {
+  it("a preferences PUT with userId=victim stores only the session user's keywords", async () => {
     const calls = [];
     const prisma = {
-      user: {
-        findUnique: async () => ({ id: "u1", email: "t@example.com", name: "Test", image: null }),
-        update: async ({ where, data }) => {
-          calls.push({ where, data });
-          return { id: "u1", email: "t@example.com", name: data.name, image: null };
+      userPreference: {
+        findMany: async () => [],
+        deleteMany: (args) => {
+          calls.push({ deleteMany: args });
+          return Promise.resolve({ count: 0 });
+        },
+        createMany: (args) => {
+          calls.push({ createMany: args });
+          return Promise.resolve({ count: args.data.length });
         },
       },
-      userProfile: { findUnique: async () => null },
+      $transaction: async (ops) => Promise.all(ops),
     };
     const res = mockRes();
-    await profileHandler(
+    await preferencesHandler(
       mockReq({
-        method: "PATCH",
-        url: "/api/me/profile",
-        body: JSON.stringify({ name: "New", userId: "victim" }),
+        method: "PUT",
+        url: "/api/me/preferences",
+        body: JSON.stringify({ keywords: [{ keyword: "AI", weight: 1.5 }], userId: "victim" }),
       }),
       res,
       { prisma, sessionDeps: SESSION },
     );
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(calls, [{ where: { id: "u1" }, data: { name: "New" } }]);
+    assert.deepEqual(calls, [
+      { deleteMany: { where: { userId: "u1" } } },
+      { createMany: { data: [{ userId: "u1", keyword: "AI", weight: 1.5 }] } },
+    ]);
   });
 
   it("a bookmark POST with userId=victim is stored as the session user", async () => {

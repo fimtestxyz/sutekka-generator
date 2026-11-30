@@ -17,19 +17,6 @@
 
 const { z } = require("zod");
 
-const profilePatchSchema = z.object({
-  name: z.string().trim().min(1).max(100).optional(),
-  bio: z.string().trim().max(280).optional(),
-  customAvatar: z
-    .string()
-    .trim()
-    .max(2048)
-    .refine((v) => v === "" || v.startsWith("https://"), {
-      message: "customAvatar must be an https:// URL",
-    })
-    .optional(),
-});
-
 const preferencesPutSchema = z.object({
   keywords: z
     .array(
@@ -186,7 +173,6 @@ function parseBody(schema, body) {
 }
 
 module.exports = {
-  profilePatchSchema,
   preferencesPutSchema,
   commentCreateSchema,
   commentPatchSchema,

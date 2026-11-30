@@ -356,6 +356,10 @@
     return fetch(path, Object.assign({ credentials: 'same-origin' }, options || {}));
   }
 
+  // PLAN_SSO.md Phase 3: profile editing moved to the hub /account.
+  // This view is now preferences-only; the profile itself is shown
+  // read-only from the session token (name+image) with a link to
+  // the hub for editing. /api/me/profile no longer exists.
   function renderProfile() {
     var body = $('profileBody');
     if (!body) return;
@@ -368,34 +372,30 @@
       return;
     }
     body.innerHTML = '<p>' + t('common.loading') + '</p>';
-    Promise.all([
-      profileFetch('/api/me/profile').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-      profileFetch('/api/me/preferences').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    ]).then(function (res) {
-      renderProfileForms(res[0], res[1]);
-    }).catch(function () {
-      body.innerHTML = '<p>' + t('profile.loadFailed') + '</p>';
-    });
+    profileFetch('/api/me/preferences').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (prefs) {
+        renderProfileForms(prefs);
+      }).catch(function () {
+        body.innerHTML = '<p>' + t('profile.loadFailed') + '</p>';
+      });
   }
 
-  function renderProfileForms(me, prefs) {
+  function renderProfileForms(prefs) {
     var body = $('profileBody');
-    var u = me.user, p = me.profile || {};
-    var avatar = p.customAvatar || u.image || '';
+    var u = state.session || {};
+    var avatar = u.image || '';
     var kwLines = (prefs.keywords || []).map(function (k) {
       return k.weight === 1 ? k.keyword : k.keyword + '=' + k.weight;
     }).join('\n');
     body.innerHTML =
-      '<form id="profileForm" class="comment-form" onsubmit="return false;">' +
+      '<div class="profile-summary">' +
       '<img class="profile-deco" src="icons/smile.png" alt="" width="512" height="512">' +
       '<h2>' + t('profile.heading') + '</h2>' +
       (avatar ? '<p><img class="profile-avatar" src="' + esc(avatar) + '" alt=""></p>' : '') +
-      '<label class="field"><span>' + t('profile.name') + '</span><input id="profileName" type="text" maxlength="100" value="' + esc(u.name || '') + '" autocomplete="nickname"></label>' +
-      '<label class="field"><span>' + t('profile.bio') + '</span><textarea id="profileBio" rows="3" maxlength="280">' + esc(p.bio || '') + '</textarea></label>' +
-      '<label class="field"><span>' + t('profile.avatar') + '</span><input id="profileAvatar" type="text" inputmode="url" maxlength="2048" value="' + esc(p.customAvatar || '') + '" autocomplete="off"></label>' +
-      '<button type="submit">' + t('profile.save') + '</button>' +
-      '<span id="profileMsg" class="comment-msg" aria-live="polite"></span>' +
-      '</form>' +
+      '<p>' + esc(u.name || u.email || '') + '</p>' +
+      '<p>' + t('profile.hubNote') + '</p>' +
+      '<p><a class="btn" href="https://gobblemon.com/account">' + t('profile.editOnHub') + '</a></p>' +
+      '</div>' +
       '<form id="prefsForm" class="comment-form" onsubmit="return false;">' +
       '<h2>' + t('profile.prefsHeading') + '</h2>' +
       '<p class="meta">' + t('profile.prefsHelp') + '</p>' +
@@ -403,29 +403,6 @@
       '<button type="submit">' + t('profile.savePrefs') + '</button>' +
       '<span id="prefsMsg" class="comment-msg" aria-live="polite"></span>' +
       '</form>';
-  }
-
-  function saveProfile(e) {
-    e.preventDefault();
-    var msg = $('profileMsg');
-    var body = {
-      bio: $('profileBio').value,
-      customAvatar: $('profileAvatar').value.trim()
-    };
-    var name = $('profileName').value.trim();
-    if (name) body.name = name;
-    msg.textContent = t('profile.saving');
-    profileFetch('/api/me/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-      .then(function (res) {
-        if (!res.ok) {
-          msg.textContent = t('common.saveFailedDetails').replace('{details}', (res.d.details && res.d.details.join('; ')) || res.d.error || 'error');
-          return;
-        }
-        if (res.d.user) { state.session = res.d.user; renderAuthArea(); }
-        msg.textContent = t('common.saved');
-      })
-      .catch(function () { msg.textContent = t('common.saveFailed'); });
   }
 
   function parseKeywords(text) {
@@ -3729,7 +3706,6 @@
   document.addEventListener('submit', function (e) {
     if (e.target && e.target.id === 'commentForm') postComment(e);
     if (e.target && e.target.id === 'feedbackForm') postFeedback(e);
-    if (e.target && e.target.id === 'profileForm') saveProfile(e);
     if (e.target && e.target.id === 'prefsForm') savePreferences(e);
     if (e.target && e.target.id === 'findOrderForm') findOrder(e);
     if (e.target && e.target.id === 'invoiceRequestForm') requestInvoice(e);

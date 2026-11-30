@@ -1,6 +1,6 @@
 // "Me" router (catch-all api/me/[...me].js).
 //
-// One Vercel Serverless Function for the five signed-in-user routes
+// One Vercel Serverless Function for the four signed-in-user routes
 // — the Hobby plan allows 12 functions per deployment, and one file
 // per route would have pushed this project over it (see AGENTS.md).
 // The implementations live in api/_lib/me-*.js; the URLs are
@@ -9,8 +9,10 @@
 //   GET / POST / DELETE /api/me/bookmarks
 //   GET / POST / DELETE /api/me/photos
 //   GET / PUT /api/me/preferences
-//   GET / PATCH /api/me/profile
 //   GET / PUT /api/me/cart
+// (PLAN_SSO.md Phase 3: /api/me/profile was removed — profile
+// editing lives on the hub /account; the hub token carries
+// name+image, so no profile read-through is needed here.)
 "use strict";
 
 const { sendJson } = require("../_lib/http");
@@ -19,7 +21,6 @@ const bookmarksHandler = require("../_lib/me-bookmarks");
 const cartHandler = require("../_lib/me-cart");
 const photosHandler = require("../_lib/me-photos");
 const preferencesHandler = require("../_lib/me-preferences");
-const profileHandler = require("../_lib/me-profile");
 
 /**
  * @param {import("http").IncomingMessage} req
@@ -45,10 +46,6 @@ async function meRouter(req, res, deps = {}) {
     }
     if (route === "preferences") {
       await preferencesHandler(req, res, deps);
-      return;
-    }
-    if (route === "profile") {
-      await profileHandler(req, res, deps);
       return;
     }
     sendJson(res, 404, { error: "me_route_not_found" });
