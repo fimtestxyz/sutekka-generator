@@ -28,6 +28,19 @@
   // product, a new price, or a new link. Same cache-busting idea as
   // DATA_V; the service worker caches the file under this ?v= too.
   var LINKS_V = 1;
+  // I18N_V: bump whenever data/i18n/en.json or zh.json changes in ANY
+  // way — a new key, a changed value, a removed key. The dicts used
+  // to be fetched under a bare URL, and the service worker (sw.js)
+  // precaches that bare URL and serves it stale-while-revalidate:
+  // on the first load after a deploy that adds a key, the old worker
+  // answers loadDicts() from its cache and applyLang() writes the raw
+  // key into the page (seen 2026-12-01: deploy 27abf7c added
+  // intro.tagline, but the tagline rendered as the literal
+  // "intro.tagline" until a reload, because the fetch had no ?v= —
+  // and { cache: 'no-store' } only bypasses the HTTP cache, never a
+  // service worker's Cache Storage). The ?v= makes a dict change a
+  // new cache key in every layer, exactly like DATA_V/LINKS_V.
+  var I18N_V = 1;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -122,6 +135,15 @@
     if (dicts.en && dicts.en[key] != null) return dicts.en[key];
     return key;
   }
+  // True when either loaded dictionary has the key. applyLang() uses
+  // it to leave the static HTML fallback text in place for a key the
+  // loaded dicts do not have, instead of writing the raw key into the
+  // chrome (the 2026-12-01 intro.tagline incident: a stale dict made
+  // every data-i18n element whose key was new render as its key).
+  function hasKey(key) {
+    return (dicts[state.uiLang] && dicts[state.uiLang][key] != null) ||
+      (dicts.en && dicts.en[key] != null);
+  }
   function applyLang(lang) {
     // Both dictionaries failed to load (offline on first visit):
     // leave the page in its static English instead of writing
@@ -129,24 +151,30 @@
     if (!dicts.en && !dicts.zh) return;
     state.uiLang = lang === 'zh' ? 'zh' : 'en';
     document.documentElement.lang = state.uiLang === 'zh' ? 'zh-CN' : 'en';
-    document.title = t('meta.title');
+    if (hasKey('meta.title')) document.title = t('meta.title');
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
-      el.textContent = t(el.getAttribute('data-i18n'));
+      var k = el.getAttribute('data-i18n');
+      if (hasKey(k)) el.textContent = t(k);
     });
     document.querySelectorAll('[data-i18n-html]').forEach(function (el) {
-      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+      var k = el.getAttribute('data-i18n-html');
+      if (hasKey(k)) el.innerHTML = t(k);
     });
     document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
-      el.alt = t(el.getAttribute('data-i18n-alt'));
+      var k = el.getAttribute('data-i18n-alt');
+      if (hasKey(k)) el.alt = t(k);
     });
     document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
-      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      var k = el.getAttribute('data-i18n-aria');
+      if (hasKey(k)) el.setAttribute('aria-label', t(k));
     });
     document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
-      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+      var k = el.getAttribute('data-i18n-placeholder');
+      if (hasKey(k)) el.setAttribute('placeholder', t(k));
     });
     document.querySelectorAll('[data-i18n-content]').forEach(function (el) {
-      el.setAttribute('content', t(el.getAttribute('data-i18n-content')));
+      var k = el.getAttribute('data-i18n-content');
+      if (hasKey(k)) el.setAttribute('content', t(k));
     });
     document.querySelectorAll('.ui-lang-toggle [data-uilang]').forEach(function (btn) {
       var active = btn.getAttribute('data-uilang') === state.uiLang;
@@ -177,7 +205,10 @@
   }
   function loadDicts() {
     return Promise.all(['en', 'zh'].map(function (lang) {
-      return fetch('data/i18n/' + lang + '.json', { cache: 'no-store' })
+      // Versioned like data/index.json (DATA_V): without the ?v= the
+      // service worker serves the previous deploy's dicts on the
+      // first load after a dict change (see I18N_V).
+      return fetch('data/i18n/' + lang + '.json?v=' + I18N_V, { cache: 'no-store' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function (d) { dicts[lang] = d; })
         .catch(function () { /* stay in static English for this language */ });
@@ -1599,11 +1630,21 @@
   /* The pack is the first 30 stickers in inventory order; describe it
    * from the data, not from a hardcoded list, so a different pack
    * composition shows up correctly. */
+  // Short set names for the pack line. They live in the i18n dicts
+  // (pack.set.<slug>) so the line translates — the values below are
+  // only the fallback when the dicts have not loaded (offline on
+  // first visit) or a slug has no key yet.
   var PACK_SET_NAMES = {
     'riemann-rashomon': 'Riemann', 'kakeya-wang-hong': 'Kakeya',
     'deng-yu-hilbert-sixth': 'Deng Yu', 'lauren-tan-20-agents': 'Lauren Tan',
     'ai-agent-four-faces': 'AI Agent'
   };
+
+  function packSetName(slug) {
+    var key = 'pack.set.' + slug;
+    var name = t(key);
+    return name === key ? (PACK_SET_NAMES[slug] || slug) : name;
+  }
 
   function renderPackCard() {
     var card = $('packCard');
@@ -1617,7 +1658,7 @@
       if (slug) counts[slug] = (counts[slug] || 0) + 1;
     });
     var parts = Object.keys(counts).map(function (slug) {
-      return t('pack.textPart').replace('{n}', counts[slug]).replace('{name}', PACK_SET_NAMES[slug] || slug);
+      return t('pack.textPart').replace('{n}', counts[slug]).replace('{name}', packSetName(slug));
     });
     $('packCardText').textContent = t('pack.text').replace('{n}', pack.stickers.length).replace('{parts}', parts.join(' · '));
     var btn = $('packBuyBtn');
