@@ -289,11 +289,14 @@
   // Sign-out goes through the hub (the IdP): its branded /signout
   // confirm page lands on the warm /goodbye page after sign-out.
   // The hub clears the shared domain cookie, so this signs the
-  // user out everywhere — the same outcome as the old local
-  // /api/auth/signout link.
+  // Sign-out goes to the hub's branded confirm page, carrying
+  // this property's landing page as the returnTo: after the warm
+  // goodbye message the user is taken back here. (The old link
+  // went to /api/auth/signout, whose redirect to /signout drops
+  // the query string, so the return destination was lost.)
   function hubSignoutUrl() {
-    return 'https://gobblemon.com/api/auth/signout?callbackUrl=' +
-      encodeURIComponent('https://gobblemon.com/goodbye');
+    return 'https://gobblemon.com/signout?returnTo=' +
+      encodeURIComponent(location.origin);
   }
 
   function renderAuthArea() {
