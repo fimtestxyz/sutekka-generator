@@ -409,7 +409,7 @@ body.modal-open { overflow: hidden; }
   background: var(--accent); color: #fff; font-weight: 700; font-size: 0.85rem;
 }
 .auth-avatar { width: 24px; height: 24px; border-radius: 50%; }
-.auth-name { font-size: 0.95rem; }
+.auth-name { font-size: 0.95rem; max-width: 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn {
   display: inline-block; padding: 10px 18px; font-size: 1rem; cursor: pointer;
   border: 1px solid var(--border); border-radius: 999px;
@@ -495,7 +495,10 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
    * text hides, same as the hub. */
   .wordmark-text { display: none; }
   .topnav { order: 3; flex-basis: 100%; margin-left: 0; display: flex; justify-content: space-evenly; padding-top: 8px; }
-  .topnav a, .user-area .nav-cart-btn { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
+  .topnav a, .user-area .nav-cart-btn, .user-area #authArea > a, .user-menu summary { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
+  /* The language toggle is a header control, not a nav item, but it
+   * sits on the same top row — give it the same 44px target. */
+  .ui-lang-toggle button { min-height: 44px; }
   /* Phones: icons only — the labels would push the row off-screen. */
   .topnav .nav-label, .user-area .nav-label { display: none; }
 }

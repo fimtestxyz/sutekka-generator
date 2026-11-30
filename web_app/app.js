@@ -198,6 +198,10 @@
     renderTopics();
     renderGrid();
     renderAuthArea();
+    // renderAuthArea() rebuilds the dropdown badges as hidden "0" —
+    // re-populate them here, or a language switch wipes the signed-in
+    // counts until the next save/bookmark action.
+    updateSavedBadges();
     renderCartButtons();
     if (!readerEl.hidden && state.currentSlug) {
       var y = window.scrollY || 0;
@@ -3642,6 +3646,7 @@
       else if (!$('imageModal').hidden) closeImageModal();
       else if (!$('removeModal').hidden) closeRemoveModal();
       else if ($('cartDrawer').classList.contains('open')) closeCartDrawer();
+      else if (document.querySelector('details.user-menu[open]')) document.querySelectorAll('details.user-menu[open]').forEach(function (d) { d.open = false; });
       else if (state.magnifyMode) setMagnifyMode(false);
       return;
     }
