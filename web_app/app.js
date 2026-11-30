@@ -40,7 +40,7 @@
   // and { cache: 'no-store' } only bypasses the HTTP cache, never a
   // service worker's Cache Storage). The ?v= makes a dict change a
   // new cache key in every layer, exactly like DATA_V/LINKS_V.
-  var I18N_V = 1;
+  var I18N_V = 2;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -176,7 +176,7 @@
       var k = el.getAttribute('data-i18n-content');
       if (hasKey(k)) el.setAttribute('content', t(k));
     });
-    document.querySelectorAll('.ui-lang-toggle [data-uilang]').forEach(function (btn) {
+    document.querySelectorAll('.panel-lang [data-uilang]').forEach(function (btn) {
       var active = btn.getAttribute('data-uilang') === state.uiLang;
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       btn.classList.toggle('active', active);
@@ -350,11 +350,48 @@
       encodeURIComponent(location.origin);
   }
 
+  /* The language section of the account panel (Google-style):
+   * the same segmented pill the header used to carry (EN | 中文,
+   * active language the dark segment), now a row in the dropdown
+   * with a "Language" heading. Shared by the signed-in and the
+   * signed-out panel, so both states offer the switch — the panel
+   * is rebuilt on every language switch (renderAuthArea runs from
+   * renderDynamicText), which also closes it after a choice. */
+  function panelLangHtml() {
+    function langBtn(lang, label) {
+      var active = state.uiLang === lang;
+      return '<button type="button" data-uilang="' + lang + '"' +
+        (active ? ' class="active" aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
+    }
+    return '<hr>' +
+      '<p class="panel-heading">' + esc(t('auth.language')) + '</p>' +
+      '<div class="panel-lang" role="group" aria-label="' + esc(t('auth.language')) + '">' +
+      langBtn('en', 'EN') + langBtn('zh', '中文') +
+      '</div>';
+  }
+
   function renderAuthArea() {
     var el = $('authArea');
     if (!el) return;
     var u = state.session;
-    if (!u) { el.innerHTML = '<a href="#/login"><i class="fi fi-br-user"></i><span class="nav-label">' + t('nav.signIn') + '</span></a>'; return; }
+    // Signed out, the user area is still a panel, not a bare link:
+    // the sign-in control opens it, and the panel holds the
+    // sign-in action on top and the language switch below — so
+    // signed-out visitors reach the language without signing in.
+    // Opening / closing is the native <details> behaviour plus
+    // the existing Esc + outside-tap handlers (they close any
+    // details.user-menu[open]); signing in itself is unchanged
+    // (#/login links on to hub SSO).
+    if (!u) {
+      el.innerHTML =
+        '<details class="user-menu">' +
+        '<summary><i class="fi fi-br-user"></i><span class="nav-label">' + t('nav.signIn') + '</span><i class="fi fi-br-angle-down"></i></summary>' +
+        '<div class="user-menu-list">' +
+        '<a href="#/login">' + t('nav.signIn') + '</a>' +
+        panelLangHtml() +
+        '</div></details>';
+      return;
+    }
     // The user area is its own block, separate from the main nav: an
     // avatar button that opens a dropdown (Profile / Bookmarks /
     // Collections / My Gallery / Sign out) instead of three same-weight
@@ -362,6 +399,7 @@
     // the topnav (see sutekka-library-ux.md) — their count badges move
     // with them, so updateSavedBadges() still finds #bookmarksCount /
     // #collectionsCount after every re-render. Gallery has no badge.
+    // The language switch sits in the dropdown too, above Sign out.
     var avatar = u.image
       ? '<img src="' + esc(u.image) + '" alt="" class="auth-avatar">'
       : '<span class="auth-avatar auth-avatar-fallback" aria-hidden="true">' + esc((u.name || u.email || '?').charAt(0).toUpperCase()) + '</span>';
@@ -373,6 +411,7 @@
       '<a href="#/bookmarks">' + t('auth.bookmarks') + '<span id="bookmarksCount" class="nav-count" hidden>0</span></a>' +
       '<a href="#/collections">' + t('auth.collections') + '<span id="collectionsCount" class="nav-count" hidden>0</span></a>' +
       '<a href="#/gallery">' + t('auth.gallery') + '</a>' +
+      panelLangHtml() +
       '<hr>' +
       '<a href="' + hubSignoutUrl() + '">' + t('auth.signOut') + '</a>' +
       '</div></details>';
@@ -2995,19 +3034,20 @@
     renderGrid();
   });
 
-  // The UI-language toggle: a separate control from the content
+  // The UI-language switch: a separate control from the content
   // filter above, with its own variable (state.uiLang), its own
   // localStorage key, and its own data attribute (data-uilang).
   // It never touches state.lang — switching the UI to Chinese
-  // does not narrow the catalogue. There are two of them (the
-  // controls row on the home view, and the reader's crumbs line),
-  // so bind every .ui-lang-toggle on the page.
-  document.querySelectorAll('.ui-lang-toggle').forEach(function (group) {
-    group.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-uilang]');
-      if (!b) return;
-      setLang(b.dataset.uilang);
-    });
+  // does not narrow the catalogue. It lives inside the account
+  // panel now (renderAuthArea), not in the header, and the panel
+  // is rebuilt on every language switch — so this is delegated
+  // on #authArea instead of bound to the buttons (a direct
+  // binding would die on the next re-render). Choosing a language
+  // re-renders the panel, which closes it.
+  $('authArea').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.panel-lang [data-uilang]') : null;
+    if (!b) return;
+    setLang(b.dataset.uilang);
   });
 
   $('chips').addEventListener('click', function (e) {

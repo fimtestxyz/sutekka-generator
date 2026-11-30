@@ -75,8 +75,9 @@ img { max-width: 100%; display: block; }
   white-space: nowrap;
 }
 /* Every nav item carries an icon (Flaticon UICONS Bold Rounded):
- * icon + label on desktop, icon only on phones (see the 719px
- * rule below — labels hide where space is tight). */
+ * icon + label on desktop; on phones the labels stay visible and
+ * the row swipes left/right (see the 719px rule below). Below
+ * 1160px the labels hide and the header stays one row. */
 /* 14px, not 18px: five nav items + the user area must fit on one
  * row at 1280px — at 18px the nav's natural width passes the
  * content width and About drops to a second row at 1280px, the
@@ -117,36 +118,21 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); color: var(--text);
 }
-.lang-toggle, .ui-lang-toggle { display: flex; gap: 6px; align-items: center; }
-.lang-toggle button, .ui-lang-toggle button, .chips button, .topics button, .more button, .reader-tools button {
+.lang-toggle { display: flex; gap: 6px; align-items: center; }
+.lang-toggle button, .chips button, .topics button, .more button, .reader-tools button {
   padding: 8px 14px; font-size: 0.95rem; cursor: pointer;
   border: 1px solid var(--border); border-radius: 999px;
   background: var(--surface); color: var(--text);
 }
-.lang-toggle button.active, .ui-lang-toggle button.active, .chips button.active, .topics button.active {
+.lang-toggle button.active, .chips button.active, .topics button.active {
   background: var(--text); color: var(--bg); border-color: var(--text);
 }
-/* The UI-language toggle lives in the header (last, after the user
-   area) — one switch for the whole site, in the same place and the
-   same segmented-pill style as the Gobblemon hub: EN | 中文 in one
-   pill, the active language the dark segment. The controls-row and
-   reader-crumbs copies were removed (2026-11-28), and the "UI:"
-   label went with them — the header switch is unambiguous now
-   that the content-language filter (All / 中文 / EN) is the only
-   toggle left in the controls row. These rules override the
-   shared pill-button rule above (same specificity, later wins). */
-.ui-lang-toggle {
-  gap: 0; border: 1px solid var(--border); border-radius: 999px;
-  overflow: hidden; background: var(--surface); flex-shrink: 0;
-  margin-left: 12px;
-}
-.ui-lang-toggle button {
-  border: 0; border-radius: 0; background: transparent;
-  color: var(--muted); font-size: 0.85rem; font-weight: 700;
-  font-family: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
-  padding: 8px 12px; white-space: nowrap;
-}
-.ui-lang-toggle button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* The UI-language switch used to be a segmented pill in the header
+   (last, after the user area). It now lives inside the account
+   panel (renderAuthArea, .panel-lang below) — the header carries
+   no language pill, so the user area is the last header element.
+   The content-language filter (All / 中文 / EN) in the controls
+   row is a different control (state.lang, data-lang) and stays. */
 .chips, .topics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .topics button { font-size: 0.85rem; padding: 5px 11px; }
 .count { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
@@ -478,7 +464,7 @@ body.modal-open { overflow: hidden; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); padding: 6px; z-index: 20;
 }
 .user-menu-list a {
-  display: block; padding: 8px 10px; border-radius: 8px;
+  display: block; padding: 12px 10px; border-radius: 8px;
   color: var(--text); text-decoration: none;
 }
 .user-menu-list a:hover { background: var(--accent-soft); color: var(--text); }
@@ -486,6 +472,24 @@ body.modal-open { overflow: hidden; }
  * now (renderAuthArea): right-aligned so the label stays put. */
 .user-menu-list .nav-count { float: right; margin-top: 1px; }
 .user-menu-list hr { border: none; border-top: 1px solid var(--border); margin: 6px 0; }
+/* Language inside the account panel (Google-style): the same
+ * segmented pill the header used to carry (EN | 中文, active
+ * language the dark segment), now a row in the dropdown. */
+.user-menu-list .panel-heading {
+  margin: 6px 10px 8px; font-size: 0.8rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+}
+.user-menu-list .panel-lang {
+  display: flex; border: 1px solid var(--border); border-radius: 999px;
+  overflow: hidden; background: var(--surface); margin: 0 6px 6px;
+}
+.user-menu-list .panel-lang button {
+  flex: 1; border: 0; background: transparent; color: var(--muted);
+  font-size: 0.85rem; font-weight: 700;
+  font-family: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  padding: 0 12px; min-height: 44px; cursor: pointer; white-space: nowrap;
+}
+.user-menu-list .panel-lang button.active { background: var(--text); color: var(--bg); }
 .auth-avatar-fallback {
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--accent); color: #fff; font-weight: 700; font-size: 0.85rem;
@@ -565,24 +569,31 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   #mobileSaveBtn[data-bookmarked="true"] .fi { color: var(--accent); }
   /* The fixed bar would cover the last of the reader — leave room. */
   #reader { padding-bottom: 92px; }
-  /* Header: two tidy rows — brand + avatar on top, icons spread
-   * evenly below. No scrolling nav (its scrollbar drew a stray
-   * bar on phones), no dangling divider: the user menu shows the
-   * avatar only on phones — the name is too long for one row —
-   * and the user-area border goes away. */
+  /* Header: two tidy rows — brand + user area on top, labelled
+   * nav below, swiping left/right (Google-style: service names
+   * stay visible, the row scrolls with a hidden scrollbar). No
+   * dangling divider: the user menu shows the avatar only on
+   * phones — the name is too long for one row — and the user-area
+   * border goes away. */
   .top-inner { flex-wrap: wrap; }
   .user-area { margin-left: auto; padding-left: 0; border-left: none; }
   .user-menu .auth-name { display: none; }
   /* Phones: the 40px G alone identifies the site — the wordmark
    * text hides, same as the hub. */
   .wordmark-text { display: none; }
-  .topnav { order: 3; flex-basis: 100%; margin-left: 0; display: flex; justify-content: space-evenly; padding-top: 8px; }
-  .topnav a, .user-area .nav-cart-btn, .user-area #authArea > a, .user-menu summary { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
-  /* The language toggle is a header control, not a nav item, but it
-   * sits on the same top row — give it the same 44px target. */
-  .ui-lang-toggle button { min-height: 44px; }
-  /* Phones: icons only — the labels would push the row off-screen. */
-  .topnav .nav-label, .user-area .nav-label { display: none; }
+  .topnav {
+    order: 3; flex-basis: 100%; margin-left: 0; padding-top: 8px;
+    display: flex; flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .topnav::-webkit-scrollbar { display: none; }
+  .topnav a { margin: 0 12px 0 0; flex: 0 0 auto; min-width: 44px; min-height: 44px; scroll-snap-align: start; white-space: nowrap; }
+  .topnav a:last-child { margin-right: 0; }
+  .user-area .nav-cart-btn, .user-menu summary { margin: 0; min-width: 44px; min-height: 44px; justify-content: center; white-space: nowrap; }
+  /* Phones: the user-area labels hide (icon / avatar only); the
+   * nav labels stay visible — the row scrolls instead. */
+  .user-area .nav-label { display: none; }
 }
 
 /* Narrow desktop (split windows, small laptops): the labelled nav
