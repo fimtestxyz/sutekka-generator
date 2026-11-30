@@ -310,11 +310,11 @@
     if (!u) { el.innerHTML = '<a href="#/login"><i class="fi fi-br-user"></i><span class="nav-label">' + t('nav.signIn') + '</span></a>'; return; }
     // The user area is its own block, separate from the main nav: an
     // avatar button that opens a dropdown (Profile / Bookmarks /
-    // Collections / Sign out) instead of three same-weight links.
-    // Bookmarks / Collections live ONLY here, not in the topnav (see
-    // sutekka-library-ux.md) — their count badges move with them, so
-    // updateSavedBadges() still finds #bookmarksCount /
-    // #collectionsCount after every re-render.
+    // Collections / My Gallery / Sign out) instead of three same-weight
+    // links. Bookmarks / Collections / Gallery live ONLY here, not in
+    // the topnav (see sutekka-library-ux.md) — their count badges move
+    // with them, so updateSavedBadges() still finds #bookmarksCount /
+    // #collectionsCount after every re-render. Gallery has no badge.
     var avatar = u.image
       ? '<img src="' + esc(u.image) + '" alt="" class="auth-avatar">'
       : '<span class="auth-avatar auth-avatar-fallback" aria-hidden="true">' + esc((u.name || u.email || '?').charAt(0).toUpperCase()) + '</span>';
@@ -325,6 +325,7 @@
       '<a href="#/profile">' + t('auth.profile') + '</a>' +
       '<a href="#/bookmarks">' + t('auth.bookmarks') + '<span id="bookmarksCount" class="nav-count" hidden>0</span></a>' +
       '<a href="#/collections">' + t('auth.collections') + '<span id="collectionsCount" class="nav-count" hidden>0</span></a>' +
+      '<a href="#/gallery">' + t('auth.gallery') + '</a>' +
       '<hr>' +
       '<a href="' + hubSignoutUrl() + '">' + t('auth.signOut') + '</a>' +
       '</div></details>';
@@ -1451,8 +1452,8 @@
     adminEl.hidden = name !== 'admin';
     // Active nav state: the reader lives under Sutekka (home). The
     // cart is a drawer, not a page, so it never takes the active
-    // state — and Bookmarks / Collections have no topnav item any
-    // more (they live in the avatar dropdown), so on those views no
+    // state — and Bookmarks / Collections / Gallery have no topnav item
+    // any more (they live in the avatar dropdown), so on those views no
     // topnav item is active, by design. The map entries below are
     // kept so the intent stays explicit; they match nothing.
     var nav = { home: 'home', reader: 'home', bookmarks: 'bookmarks', collections: 'collections', gallery: 'gallery', about: 'about' }[name] || null;

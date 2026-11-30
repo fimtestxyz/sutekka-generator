@@ -102,6 +102,11 @@ img { max-width: 100%; display: block; }
 .view { max-width: 1060px; margin: 0 auto; padding: 20px 16px 40px; }
 .intro h1 { font-size: 1.6rem; margin: 6px 0 4px; line-height: 1.3; }
 .intro p { color: var(--muted); margin: 0 0 18px; max-width: 60ch; }
+/* Positioning line (content-strategy.md §6): "Discover. Collect.
+ * Express." — accent, Nunito 800, directly under the H1 so the
+ * 20-second test is answered before the search/grid. The p.intro-tagline
+ * selector outranks .intro p above (class+element beats it). */
+.intro p.intro-tagline { color: var(--accent); font: 800 1.05rem/1.4 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; letter-spacing: 0.04em; margin: 0 0 8px; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .controls input[type="search"] {
