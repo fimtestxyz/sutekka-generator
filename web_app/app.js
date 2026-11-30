@@ -286,6 +286,16 @@
       });
   }
 
+  // Sign-out goes through the hub (the IdP): its branded /signout
+  // confirm page lands on the warm /goodbye page after sign-out.
+  // The hub clears the shared domain cookie, so this signs the
+  // user out everywhere — the same outcome as the old local
+  // /api/auth/signout link.
+  function hubSignoutUrl() {
+    return 'https://gobblemon.com/api/auth/signout?callbackUrl=' +
+      encodeURIComponent('https://gobblemon.com/goodbye');
+  }
+
   function renderAuthArea() {
     var el = $('authArea');
     if (!el) return;
@@ -305,7 +315,7 @@
       '<a href="#/bookmarks">' + t('auth.bookmarks') + '</a>' +
       '<a href="#/collections">' + t('auth.collections') + '</a>' +
       '<hr>' +
-      '<a href="/api/auth/signout">' + t('auth.signOut') + '</a>' +
+      '<a href="' + hubSignoutUrl() + '">' + t('auth.signOut') + '</a>' +
       '</div></details>';
   }
 
@@ -319,7 +329,7 @@
       p.textContent = t('login.signedInAs').replace('{name}', u.name || u.email || '');
       body.appendChild(p);
       var out = document.createElement('a');
-      out.href = '/api/auth/signout';
+      out.href = hubSignoutUrl();
       out.className = 'btn';
       out.textContent = t('auth.signOut');
       body.appendChild(out);
