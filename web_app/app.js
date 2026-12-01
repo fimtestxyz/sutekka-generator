@@ -40,7 +40,7 @@
   // and { cache: 'no-store' } only bypasses the HTTP cache, never a
   // service worker's Cache Storage). The ?v= makes a dict change a
   // new cache key in every layer, exactly like DATA_V/LINKS_V.
-  var I18N_V = 2;
+  var I18N_V = 3;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -361,7 +361,7 @@
 
   /* ---------- shared navbar (hub-owned nav.js / nav.css) ---------- */
   // The header is rendered by the hub's shared navbar
-  // (https://gobblemon.com/brand/nav/nav.js?v=1, NAV_V=1 — see
+  // (https://gobblemon.com/brand/nav/nav.js?v=2, NAV_V=2 — see
   // navbar-spec.md): this file only configures it and feeds it
   // session / cart / badge state. There is no local header markup
   // any more — index.html keeps a minimal static fallback header
@@ -1448,6 +1448,7 @@
       (state.batch !== 'all' ? ' · ' + seriesTitle(state.batch) : '') +
       (state.topic ? ' · #' + state.topic : '');
     $('loadMore').hidden = list.length <= state.shown;
+    updateFilterFab();
   }
 
   function renderChips() {
@@ -1471,6 +1472,74 @@
         (state.topic === t ? ' class="active"' : '') + '>#' + esc(t) + ' (' + counts[t] + ')</button>';
     }).join('');
     $('topics').innerHTML = html;
+  }
+
+  /* ---------- filter sheet (mobile) ---------- */
+  // On phones (≤719px) the search + filter controls live in a fixed
+  // bottom sheet instead of at the top of #home, so the stickers
+  // come first; the floating #filterFab opens it. On desktop the
+  // sheet wrapper is display:contents and the FAB is hidden, so
+  // nothing changes there. The controls themselves are only
+  // re-parented — their handlers and .active states are untouched.
+  // Scroll lock uses its own body.filter-open class, not
+  // body.modal-open: the modals and the cart drawer keep their own
+  // lock bookkeeping (open drawer under a modal, etc.), and the
+  // sheet must never interfere with it.
+  function filterSheetOpen() {
+    var sheet = $('filterSheet');
+    return !!sheet && sheet.classList.contains('open');
+  }
+  // Active filters, for the FAB count badge: one point per filter
+  // that is actually narrowing the grid. The query is trimmed,
+  // like filtered() — whitespace alone matches everything, so it
+  // does not count. state.lang is the CONTENT filter here;
+  // state.uiLang (the UI language) is never a filter.
+  function activeFilterCount() {
+    var n = 0;
+    if ((state.q || '').trim()) n++;
+    if (state.lang !== 'all') n++;
+    if (state.batch !== 'all') n++;
+    if (state.topic) n++;
+    return n;
+  }
+  function updateFilterFab() {
+    var fab = $('filterFab'), badge = $('filterFabCount');
+    if (!fab || !badge) return;
+    var n = activeFilterCount();
+    badge.textContent = String(n);
+    badge.hidden = n === 0;
+  }
+  function openFilterSheet() {
+    var sheet = $('filterSheet');
+    if (!sheet || filterSheetOpen()) return;
+    sheet.classList.add('open');
+    /* role="dialog" only while the sheet is actually open: on
+     * desktop the wrapper is display:contents, and a permanently
+     * exposed dialog role would be a screen-reader wart. */
+    sheet.setAttribute('role', 'dialog');
+    $('filterSheetBackdrop').hidden = false;
+    $('filterFab').setAttribute('aria-expanded', 'true');
+    document.body.classList.add('filter-open');
+    // No autofocus on #search: opening the sheet must not pop the
+    // keyboard up uninvited on a phone.
+  }
+  function closeFilterSheet(returnFocus) {
+    var sheet = $('filterSheet');
+    if (!sheet || !filterSheetOpen()) return;
+    sheet.classList.remove('open');
+    sheet.removeAttribute('role');
+    $('filterSheetBackdrop').hidden = true;
+    $('filterFab').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('filter-open');
+    // Focus goes back to the FAB — but only while #home is the
+    // visible view. On a route change away from home the FAB is
+    // inside a hidden <main>, and focusing a hidden element would
+    // strand keyboard users.
+    if (returnFocus && !homeEl.hidden) $('filterFab').focus();
+  }
+  function toggleFilterSheet() {
+    if (filterSheetOpen()) closeFilterSheet(true);
+    else openFilterSheet();
   }
 
   /* ---------- reader ---------- */
@@ -3074,6 +3143,28 @@
     location.hash = (state.topic === t) ? '#/' : '#/topic/' + encodeURIComponent(t);
   });
 
+  // Filter sheet (mobile): FAB toggles; close ×, "Show results",
+  // backdrop tap and Esc all close it and return focus to the FAB.
+  // A series/topic tap inside the sheet changes the hash, and the
+  // hashchange handler below closes the sheet for that case.
+  $('filterFab').addEventListener('click', toggleFilterSheet);
+  $('filterSheetClose').addEventListener('click', function () { closeFilterSheet(true); });
+  $('filterSheetApply').addEventListener('click', function () { closeFilterSheet(true); });
+  $('filterSheetBackdrop').addEventListener('click', function () { closeFilterSheet(true); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && filterSheetOpen()) closeFilterSheet(true);
+  });
+  // Leaving the phone breakpoint (rotate / resize to desktop) closes
+  // the sheet and releases the scroll lock: on desktop the sheet is
+  // display:contents, so an open state would otherwise leave the
+  // page locked with no visible sheet to close.
+  if (window.matchMedia) {
+    var filterMq = window.matchMedia('(max-width: 719px)');
+    var onFilterMqChange = function () { if (!filterMq.matches) closeFilterSheet(false); };
+    if (filterMq.addEventListener) filterMq.addEventListener('change', onFilterMqChange);
+    else if (filterMq.addListener) filterMq.addListener(onFilterMqChange);
+  }
+
   $('loadMore').addEventListener('click', function () {
     state.shown += PAGE_SIZE; renderGrid();
   });
@@ -3996,6 +4087,12 @@
   });
 
   window.addEventListener('hashchange', route);
+  // A route change closes the filter sheet and releases its scroll
+  // lock — the sheet lives inside #home, which hides on other
+  // views, so the lock must never stick. Runs after route(), so
+  // homeEl.hidden already reflects the new view and the focus
+  // return only happens when home stays visible.
+  window.addEventListener('hashchange', function () { closeFilterSheet(!homeEl.hidden); });
 
   init();
 })();

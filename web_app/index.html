@@ -48,21 +48,22 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
-<link rel="stylesheet" href="styles.css?v=45">
-<link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=1">
+<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
 <body>
 <a class="skip-link" href="#home" data-i18n="nav.skip">Skip to content</a>
 <!-- Shared header: rendered by the hub's nav.js
-  (https://gobblemon.com/brand/nav/nav.js?v=1, NAV_V=1 — see
+  (https://gobblemon.com/brand/nav/nav.js?v=2, NAV_V=2 — see
   navbar-spec.md), configured by app.js initNav(). The markup below
   is only the static fallback, kept inside <header id="gobble-nav">
   for when the hub asset fails to load: monogram + core nav links +
   sign-in, no panel. Bookmarks / Collections / Gallery live only in
   the signed-in account panel (see sutekka-library-ux.md); Cart lives
-  in the nav's user area, and the fallback keeps it reachable as a
-  plain #/cart link (no count badge — the badge needs the nav). -->
+  in the account panel too (with its count badge), and the fallback
+  keeps it reachable as a plain #/cart link in the user area (no
+  count badge — the badge needs the nav). -->
 <header id="gobble-nav" class="top">
   <div class="top-inner">
     <a class="wordmark" href="#/"><img src="brand/logo/logo-g.svg" alt="" width="40" height="40"><span class="wordmark-text">Gobblemon</span></a>
@@ -84,6 +85,17 @@
     <p data-i18n="intro.body">一张贴纸讲一个点。每一套先从一篇调研过的专栏出发，核实事实，找到角度，再画出来——贴纸里的每个事实都先被查过。</p>
   </section>
 
+  <!-- Filter sheet: on desktop this wrapper is display:contents, so
+    the controls / chips / topics lay out exactly as before. On
+    phones (≤719px) it becomes a fixed bottom sheet opened from the
+    floating #filterFab below, so the stickers come first. -->
+  <div class="filter-sheet" id="filterSheet" aria-label="Search &amp; filters" data-i18n-aria="filter.fab">
+    <div class="filter-sheet-handle" aria-hidden="true"></div>
+    <div class="filter-sheet-head">
+      <h2 data-i18n="filter.fab">Search &amp; filters</h2>
+      <button type="button" class="filter-sheet-close" id="filterSheetClose" aria-label="Close" data-i18n-aria="common.close">×</button>
+    </div>
+
   <section class="controls">
     <input id="search" type="search" placeholder="搜索标题、角度、标签…" autocomplete="off" aria-label="Search sticker sets" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.aria">
     <div class="lang-toggle" role="group" aria-label="Language" data-i18n-aria="filter.groupAria">
@@ -95,6 +107,11 @@
 
   <section id="chips" class="chips" aria-label="Series" data-i18n-aria="chips.groupAria"></section>
   <section id="topics" class="topics" aria-label="Topics" data-i18n-aria="topics.groupAria"></section>
+
+    <button type="button" class="filter-sheet-apply" id="filterSheetApply" data-i18n="filter.showResults">Show results</button>
+  </div>
+  <div class="filter-sheet-backdrop" id="filterSheetBackdrop" hidden></div>
+  <button type="button" class="filter-fab" id="filterFab" aria-expanded="false" aria-controls="filterSheet"><i class="fi fi-br-search"></i><span class="filter-fab-label" data-i18n="filter.fab">Search &amp; filters</span><span class="filter-fab-count" id="filterFabCount" hidden aria-hidden="true">0</span></button>
 
   <p id="count" class="count"></p>
   <section id="grid" class="grid" aria-live="polite"></section>
@@ -255,8 +272,8 @@
   runs before app.js and window.GobbleNav exists when initNav() runs.
   If the hub asset fails, app.js guards every GobbleNav call and the
   static fallback header above stays. -->
-<script src="https://gobblemon.com/brand/nav/nav.js?v=1" defer></script>
-<script src="app.js?v=57" defer></script>
+<script src="https://gobblemon.com/brand/nav/nav.js?v=2" defer></script>
+<script src="app.js?v=59" defer></script>
 
 <div id="columnModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="columnModalTitle">
   <div class="modal-backdrop" id="columnModalBackdrop"></div>

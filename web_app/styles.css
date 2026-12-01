@@ -85,6 +85,14 @@ img { max-width: 100%; display: block; }
    (state.lang, data-lang) and stays. */
 .chips, .topics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .topics button { font-size: 0.85rem; padding: 5px 11px; }
+/* Filter sheet: on desktop the wrapper is display:contents, so the
+ * controls / chips / topics lay out exactly as if the wrapper were
+ * not there, and the FAB + backdrop + sheet chrome (handle, header,
+ * "Show results") stay hidden. The ≤719px rules below turn the
+ * wrapper into a fixed bottom sheet and show the FAB. */
+.filter-sheet { display: contents; }
+.filter-fab, .filter-sheet-backdrop { display: none; }
+.filter-sheet-handle, .filter-sheet-head, .filter-sheet-apply { display: none; }
 .count { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
 
 /* Visible keyboard focus everywhere: links, buttons, inputs, cells. */
@@ -331,6 +339,10 @@ img { max-width: 100%; display: block; }
   .modal-body .col-brief, .modal-body blockquote, .modal-body .col-table th { background: #2b2620; }
 }
 body.modal-open { overflow: hidden; }
+/* Filter sheet scroll lock (mobile only): its own class, not
+ * modal-open — the modals and the cart drawer keep their own lock
+ * bookkeeping, and the sheet must never interfere with it. */
+body.filter-open { overflow: hidden; }
 
 /* Character sheet: collapsed by default, names under the image. */
 .char-sheet { margin: 14px 0 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px 14px; }
@@ -464,21 +476,100 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   /* The fixed bar would cover the last of the reader — leave room. */
   #reader { padding-bottom: 92px; }
   /* ≤719px header rules (labelled swipeable second row, wordmark
-   * text hidden, user-area labels hidden) live in the shared
+   * text shown, user-area labels hidden) live in the shared
    * nav.css now — not here. */
 }
 
-/* Narrow desktop (split windows, small laptops): the labelled nav
- * no longer fits next to the brand once the header is squeezed,
- * so below 1160px the labels hide and the icons carry the counts —
- * the same icon-only treatment as phones, but the header stays on
- * one row instead of wrapping. 1160, not 1080: the five-item
- * labelled nav plus the user area (cart + avatar) needs the full
- * content width, so labels only show where the header is wide
- * enough to hold them on one row. The cart badge stays visible in
- * the user area — only its label hides, with the other user-area
- * labels. */
-@media (max-width: 1160px) {
+/* ---------- mobile: filter sheet + floating FAB (home only) ---------- */
+/* On phones the search + filter controls move out of the top of
+ * #home into a fixed bottom sheet, so the stickers come first. The
+ * FAB lives inside <main id="home">, so it hides with the home view
+ * on the reader and every other route (the reader keeps its own
+ * #mobileActions bar). z-order: FAB 35 < backdrop 38 < sheet 40. */
+@media (max-width: 719px) {
+  /* The fixed FAB would cover the last grid row — leave room, the
+   * same 92px the reader leaves for its fixed mobile-actions bar. */
+  #home { padding-bottom: 92px; }
+  .filter-sheet {
+    display: block;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    max-height: 75dvh; overflow-y: auto;
+    background: var(--surface); border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s 0.25s;
+  }
+  .filter-sheet.open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 0.25s ease, visibility 0s 0s;
+  }
+  .filter-sheet-handle {
+    display: block; width: 40px; height: 4px; margin: 4px auto 10px;
+    border-radius: 999px; background: var(--border);
+  }
+  .filter-sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .filter-sheet-head h2 { font-size: 1.05rem; margin: 0; }
+  .filter-sheet-close {
+    flex: none; width: 44px; height: 44px; padding: 0;
+    font-size: 1.5rem; line-height: 1; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 50%;
+    background: var(--surface); color: var(--text);
+  }
+  .filter-sheet-apply {
+    display: block; width: 100%; min-height: 44px;
+    margin-top: 14px; padding: 12px 18px;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--text); border-radius: 999px;
+    background: var(--text); color: var(--bg);
+  }
+  .filter-sheet-backdrop {
+    display: block;
+    position: fixed; inset: 0; z-index: 38;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .filter-sheet-backdrop[hidden] { display: none; }
+  .filter-fab {
+    display: inline-flex; align-items: center; gap: 8px;
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); z-index: 35;
+    min-height: 44px; padding: 12px 20px;
+    font: 700 1rem/1 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+    cursor: pointer;
+    border: 1px solid var(--text); border-radius: 999px;
+    background: var(--text); color: var(--bg);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .filter-fab-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 6px;
+    font-size: 0.8rem; font-weight: 700;
+    border-radius: 999px; background: var(--accent); color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .filter-fab-count[hidden] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-sheet { transition: none; }
+}
+
+/* Narrow desktop / tablet (720–1160px): the labelled nav no longer
+ * fits next to the brand once the header is squeezed, so in this
+ * band the labels hide and the icons carry the row — the header
+ * stays on one row instead of wrapping. 1160, not 1080: the
+ * five-item labelled nav plus the user area needs the full content
+ * width, so labels only show where the header is wide enough to
+ * hold them on one row. Bounded below at 720px: phones (≤719px)
+ * keep their labels — the shared nav.css states that explicitly
+ * (an unbounded max-width:1160px rule hid the phone labels too,
+ * caught on a real phone 2026-12-01). */
+@media (min-width: 720px) and (max-width: 1160px) {
   .topnav .nav-label, .user-area .nav-label { display: none; }
 }
 
