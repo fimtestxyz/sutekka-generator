@@ -4376,10 +4376,21 @@
   wireStepper('cartSetStepper', function () { return state.currentSlug ? { type: 'set', itemId: state.currentSlug } : null; });
   wireStepper('stickerCartStepper', function () { var s = state.currentSticker; return s ? { type: 'single', itemId: s.id } : null; });
   wireStepper('packCartStepper', function () { return { type: 'pack', itemId: 'complete-pack-30' }; });
-  // The sticker dialog's "Add to cart" label is a real button (the
-  // set/pack labels stay spans): at qty 0 a tap adds one; once the
-  // sticker is in the bag the label reads "In your bag" and a tap
-  // opens the drawer to show it.
+  // The "Add to cart" labels are real buttons (all three: set,
+  // sticker, pack): at qty 0 a tap adds one; once the item is in
+  // the bag the label reads "In your bag" and a tap opens the
+  // drawer to show it. The set/pack labels used to be plain spans
+  // with no handler, so tapping the words did nothing and only
+  // the + stepper added — the live check caught exactly that.
+  $('setAddLabel').addEventListener('click', function () {
+    if (!state.currentSlug) return;
+    if (cartQty(state.currentSlug) === 0) setQty('set', state.currentSlug, 1);
+    else openCartDrawer(false);
+  });
+  $('packAddLabel').addEventListener('click', function () {
+    if (cartQty('complete-pack-30') === 0) setQty('pack', 'complete-pack-30', 1);
+    else openCartDrawer(false);
+  });
   $('stickerAddLabel').addEventListener('click', function () {
     var s = state.currentSticker;
     if (!s) return;
