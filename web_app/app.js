@@ -665,6 +665,95 @@
       });
   }
 
+  /* ---------- batch like counts (feed cards + sticker grid) ---------- */
+  // One GET /api/stickers/counts?ids=... covers every visible card
+  // and grid tile, instead of one request per card. The counts are
+  // a progressive enhancement: while they load (or when the fetch
+  // fails) the chips stay hidden — no fake 0, no crash, the page
+  // renders exactly as it did before counts existed. A zero-like
+  // set stays hidden too (only a count of 1+ paints a chip); the
+  // set page's own "No likes yet" line is unchanged.
+  // Debounced: renderGrid() re-renders per keystroke while typing,
+  // so the fetch waits until the grid settles. One fetch at a time;
+  // a refresh asked for mid-flight runs once the flight lands.
+  var LIKE_COUNTS_DEBOUNCE_MS = 300;
+  var likeCountsTimer = null;
+  var likeCountsInflight = false;
+  var likeCountsPending = false;
+
+  function likeCountText(count) {
+    return count === 1 ? t('reader.likes.one') : t('reader.likes.other').replace('{n}', count);
+  }
+
+  // Paint one count chip: heart icon + count text, both built with
+  // DOM calls — the count itself is only ever written via
+  // textContent, never innerHTML. `liked` colours the heart
+  // accent-red (same red as the card meta series); the loaded icon
+  // set has only the outline heart (fi-br-heart), so liked is a
+  // red heart, not a differently-shaped one.
+  function paintLikeCount(el, count, liked) {
+    if (!el) return;
+    el.textContent = '';
+    if (!count || count <= 0) { el.hidden = true; el.classList.remove('liked'); return; }
+    var icon = document.createElement('i');
+    icon.className = 'fi fi-br-heart';
+    icon.setAttribute('aria-hidden', 'true');
+    el.appendChild(icon);
+    el.appendChild(document.createTextNode(' ' + likeCountText(count)));
+    el.classList.toggle('liked', !!liked);
+    el.hidden = false;
+  }
+
+  function scheduleLikeCountsRefresh() {
+    if (likeCountsTimer) clearTimeout(likeCountsTimer);
+    likeCountsTimer = setTimeout(refreshLikeCounts, LIKE_COUNTS_DEBOUNCE_MS);
+  }
+
+  function refreshLikeCounts() {
+    likeCountsTimer = null;
+    if (likeCountsInflight) { likeCountsPending = true; return; }
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.card[data-like-slug]'));
+    var cells = Array.prototype.slice.call(document.querySelectorAll('.sticker-cell[data-like-id]'));
+    var ids = [];
+    cards.forEach(function (card) { ids.push(card.getAttribute('data-like-slug')); });
+    cells.forEach(function (cell) { ids.push(cell.getAttribute('data-like-id')); });
+    ids = ids.filter(function (id, i, arr) { return id && arr.indexOf(id) === i; }).slice(0, 50);
+    if (!ids.length) return;
+    likeCountsInflight = true;
+    fetch('/api/stickers/counts?ids=' + ids.map(encodeURIComponent).join(','), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        // No dicts yet: t() would write the raw key into the chip.
+        // Leave the chips hidden; the post-dict re-render (which
+        // re-runs renderGrid/openSet) schedules a fresh refresh.
+        if (!d || !d.counts || !dictsReady()) return;
+        var counts = d.counts;
+        var cachedCounts = lsGet(LS_LIKE_COUNTS_KEY);
+        var cachedLiked = lsGet(LS_LIKED_KEY);
+        cards.forEach(function (card) {
+          var entry = counts[card.getAttribute('data-like-slug')];
+          if (!entry) return;
+          paintLikeCount(card.querySelector('.card-likes'), entry.likes, entry.liked);
+          cachedCounts[card.getAttribute('data-like-slug')] = entry.likes;
+          if (entry.liked) cachedLiked[card.getAttribute('data-like-slug')] = true;
+        });
+        cells.forEach(function (cell) {
+          var entry = counts[cell.getAttribute('data-like-id')];
+          if (!entry) return;
+          paintLikeCount(cell.querySelector('.cell-likes'), entry.likes, entry.liked);
+          cachedCounts[cell.getAttribute('data-like-id')] = entry.likes;
+          if (entry.liked) cachedLiked[cell.getAttribute('data-like-id')] = true;
+        });
+        lsSet(LS_LIKE_COUNTS_KEY, cachedCounts);
+        lsSet(LS_LIKED_KEY, cachedLiked);
+      })
+      .catch(function () { /* fail-open: chips stay hidden, page renders */ })
+      .then(function () {
+        likeCountsInflight = false;
+        if (likeCountsPending) { likeCountsPending = false; scheduleLikeCountsRefresh(); }
+      });
+  }
+
   /* ---------- sign-in bounce ---------- */
   // A signed-out tap on a save/like control must not silently drop
   // the reader on #/login: the #/login view builds its hub SSO link
@@ -711,6 +800,7 @@
         counts[slug] = d.likes || 0;
         lsSet(LS_LIKE_COUNTS_KEY, counts);
         renderLike(d.likes || 0, d.liked, false);
+        scheduleLikeCountsRefresh(); // feed card count keeps step
         gaEvent('like', { slug: slug, liked: d.liked });
       })
       .catch(function (e) {
@@ -1565,13 +1655,17 @@
     // loadLinks() re-renders the grid once they arrive.
     var entry = state.links && state.links.sets ? state.links.sets[c.slug] : null;
     var price = entry ? ' · ' + priceLabel(entry.amount) : '';
-    return '<a class="card" href="#/set/' + c.slug + '">' +
+    return '<a class="card" href="#/set/' + c.slug + '" data-like-slug="' + esc(c.slug) + '">' +
       '<img src="' + c.thumb + '" alt="' + esc(c.title + (dictsReady() ? t('card.altSuffix') : '')) + '" loading="lazy" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : '') + ' style="aspect-ratio:' + c.ratio + '">' +
       '<div class="card-body"><h2>' + esc(c.title) + '</h2>' +
       // Card meta, colour-coded like the reader meta (renderSetMeta):
       // series in red at weight 700, date in ink-soft, price last.
       '<p class="card-meta"><span class="meta-series">' + esc(seriesTitle(c.batch)) + '</span><span class="meta-sep"> · </span><span class="meta-date">' + esc(c.date) + '</span>' + price + '</p>' +
-      (tags ? '<p class="card-tags">' + tags + '</p>' : '') + '</div>' +
+      (tags ? '<p class="card-tags">' + tags + '</p>' : '') +
+      // Like count, filled in by refreshLikeCounts() once the batch
+      // counts arrive. Hidden until then: no fake 0, and a failed
+      // counts fetch leaves it hidden (fail-open).
+      '<span class="card-likes" hidden></span></div>' +
       '<span class="card-arrow" aria-hidden="true">›</span></a>';
   }
 
@@ -1651,6 +1745,7 @@
         var base = state.shown;
         $('grid').insertAdjacentHTML('beforeend', next.map(function (c, i) { return cardHtml(c, base + i); }).join(''));
         state.shown += next.length;
+        scheduleLikeCountsRefresh();
       }
       feedLoading = false;
       updateFeedState(fresh);
@@ -1684,6 +1779,9 @@
     // changes, so keep its visibility in step here.
     renderPackCard();
     updateFilterFab();
+    // Batch like counts for the cards just rendered (debounced, so
+    // typing through the filter does not fire a fetch per keystroke).
+    scheduleLikeCountsRefresh();
   }
 
   function renderChips() {
@@ -1857,11 +1955,15 @@
   }
 
   function stickerCellHtml(s) {
-    return '<figure class="sticker-cell tappable" tabindex="0" role="button" data-n="' + esc(s.n) + '" aria-label="' + esc(s.title + t('sticker.cellAria')) + '">' +
+    return '<figure class="sticker-cell tappable" tabindex="0" role="button" data-n="' + esc(s.n) + '" data-like-id="' + esc(s.id) + '" aria-label="' + esc(s.title + t('sticker.cellAria')) + '">' +
       '<img src="' + s.file + '" alt="' + esc(stickerAlt(s)) + '" loading="lazy" decoding="async">' +
       '<span class="tap-badge"><i class="fi fi-br-cursor-finger"></i> ' + t('sticker.tapMe') + '</span>' +
       '<figcaption><span class="sticker-ja">' + esc(s.ja) + '</span>' +
-      '<span class="sticker-zh">' + esc(s.zh) + '</span></figcaption></figure>';
+      '<span class="sticker-zh">' + esc(s.zh) + '</span>' +
+      // Per-sticker like count, filled in by refreshLikeCounts()
+      // once the batch counts arrive. Hidden until then: no fake 0,
+      // and a failed counts fetch leaves it hidden (fail-open).
+      '<span class="cell-likes" hidden></span></figcaption></figure>';
   }
 
   // Set meta, colour-coded like the comics detail renderer
@@ -1941,6 +2043,9 @@
 
     var strip = batchList.filter(function (x) { return x.slug !== slug; });
     $('seriesStrip').innerHTML = strip.map(cardHtml).join('');
+    // Batch like counts for the sticker-grid tiles and the
+    // "More from this series" cards just rendered.
+    scheduleLikeCountsRefresh();
     showView('reader', moveFocus);
     window.scrollTo(0, 0);
 
@@ -4359,6 +4464,7 @@
         counts[id] = d.likes || 0;
         lsSet(LS_LIKE_COUNTS_KEY, counts);
         renderStickerLike(d.likes || 0, d.liked);
+        scheduleLikeCountsRefresh(); // grid-tile count keeps step
         gaEvent('sticker_like', { sticker: id, liked: d.liked });
       })
       .catch(function (e) {

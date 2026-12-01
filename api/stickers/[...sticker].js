@@ -1,6 +1,6 @@
 // Stickers router (catch-all api/stickers/[...sticker].js).
 //
-// One Vercel Serverless Function for the two per-set engagement
+// One Vercel Serverless Function for the per-set engagement
 // routes — the Hobby plan allows 12 functions per deployment, and
 // one file per route would have pushed this project over it (see
 // AGENTS.md). The implementations live in api/_lib/sticker-*.js;
@@ -9,12 +9,14 @@
 //
 //   GET / POST /api/stickers/<id>/like
 //   GET / POST /api/stickers/<id>/comments
+//   GET /api/stickers/counts?ids=<comma-separated, max 50>
 "use strict";
 
 const { sendJson } = require("../_lib/http");
 const { getPathSegments } = require("../_lib/http");
 const likeHandler = require("../_lib/sticker-like");
 const commentsHandler = require("../_lib/sticker-comments");
+const countsHandler = require("../_lib/sticker-counts");
 
 /**
  * @param {import("http").IncomingMessage} req
@@ -26,6 +28,13 @@ async function stickerRouter(req, res, deps = {}) {
     const segments = getPathSegments(req);
     // ["api", "stickers", <id>, <route>]
     const route = segments[3] || "";
+    // Batch counts live on the bare /api/stickers/counts path (no
+    // fourth segment): "counts" is not a sticker id, and no set or
+    // sticker slug is ever "counts".
+    if (segments[2] === "counts" && !route) {
+      await countsHandler(req, res, deps);
+      return;
+    }
     if (route === "like") {
       await likeHandler(req, res, deps);
       return;

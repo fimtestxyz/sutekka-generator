@@ -33,8 +33,8 @@
  * and config.json carry ?v=12 the same way (DATA_V=12 in app.js):
  * the app fetches them versioned, so the precache must match.
  */
-var CACHE = 'sticker-showcase-v60';
-var CORE = ['/', '/index.html', '/app.js?v=63', '/styles.css?v=50', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=5', '/data/i18n/zh.json?v=5', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
+var CACHE = 'sticker-showcase-v61';
+var CORE = ['/', '/index.html', '/app.js?v=64', '/styles.css?v=51', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=5', '/data/i18n/zh.json?v=5', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {

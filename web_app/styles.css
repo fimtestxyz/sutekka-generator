@@ -160,6 +160,14 @@ img { max-width: 100%; display: block; }
 .card .card-body { padding: 10px 12px 12px; }
 .card h2 { font-size: 1rem; margin: 0 0 2px; line-height: 1.35; }
 .card .card-meta { font-size: 0.82rem; color: var(--muted); margin: 0; }
+/* Feed-card like count (batch counts, see refreshLikeCounts):
+ * soft-ink heart + count; a liked card colours the heart
+ * accent-red. Hidden until the counts arrive — the [hidden] rule
+ * matters, .card-likes is inline-flex. */
+.card-likes { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+.card-likes[hidden] { display: none; }
+.card-likes.liked { color: var(--text-red); font-weight: 700; }
+.card-likes.liked .fi { color: var(--text-red); }
 .card:hover { border-color: var(--accent); }
 .empty { color: var(--muted); }
 
@@ -301,6 +309,13 @@ img { max-width: 100%; display: block; }
 .sticker-cell figcaption { padding: 8px 10px 10px; text-align: center; }
 .sticker-ja { display: block; font-weight: 700; font-size: 0.95rem; }
 .sticker-zh { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+/* Sticker-grid like count (batch counts, see refreshLikeCounts):
+ * soft-ink heart + count under the caption; a liked tile colours
+ * the heart accent-red. Hidden until the counts arrive. */
+.cell-likes { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.cell-likes[hidden] { display: none; }
+.cell-likes.liked { color: var(--text-red); font-weight: 700; }
+.cell-likes.liked .fi { color: var(--text-red); }
 @media (min-width: 720px) {
   .stickers-grid { grid-template-columns: repeat(4, 1fr); }
 }
