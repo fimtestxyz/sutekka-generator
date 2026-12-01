@@ -26,13 +26,13 @@
  * they are versioned by their own ?v= and must never be served
  * from this origin's cache.
  *
- * The i18n dict URLs carry ?v=3 to match loadDicts() (I18N_V=3):
+ * The i18n dict URLs carry ?v=4 to match loadDicts() (I18N_V=4):
  * precaching the bare URLs used to serve the previous deploy's
  * dicts stale-while-revalidate, so a new key rendered as its raw
  * key on first load after a deploy (seen 2026-12-01).
  */
-var CACHE = 'sticker-showcase-v55';
-var CORE = ['/', '/index.html', '/app.js?v=59', '/styles.css?v=47', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json?v=3', '/data/i18n/zh.json?v=3', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
+var CACHE = 'sticker-showcase-v56';
+var CORE = ['/', '/index.html', '/app.js?v=60', '/styles.css?v=48', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json?v=4', '/data/i18n/zh.json?v=4', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {

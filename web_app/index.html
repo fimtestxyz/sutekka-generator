@@ -48,7 +48,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 <link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
@@ -116,7 +116,17 @@
   <p id="count" class="count"></p>
   <section id="grid" class="grid" aria-live="polite"></section>
   <p id="empty" class="empty" hidden data-i18n="grid.empty">Nothing matches. Try a different word, or clear the search.</p>
-  <div class="more"><button id="loadMore" hidden data-i18n="grid.loadMore">Load more</button></div>
+  <!-- Infinite scroll: the sentinel below the feed triggers the next
+       page as it nears the viewport (see app.js); #feedStatus shows
+       the loading indicator while a page appends, then the
+       end-of-list line once every matching set is shown. The Complete
+       Pack card below stays after the end state, so it is reached
+       once the feed is fully scrolled. -->
+  <div id="feedSentinel" class="feed-sentinel" aria-hidden="true"></div>
+  <div id="feedStatus" aria-live="polite">
+    <p id="feedLoading" class="feed-loading" hidden><span class="feed-spinner" aria-hidden="true"></span><span id="feedLoadingText">Loading more sets…</span></p>
+    <p id="feedEnd" class="feed-end" hidden></p>
+  </div>
   <section id="packCard" class="pack-card" hidden>
     <h2 data-i18n="pack.heading">Complete Pack — 30 stickers</h2>
     <p id="packCardText"></p>
@@ -273,7 +283,7 @@
   If the hub asset fails, app.js guards every GobbleNav call and the
   static fallback header above stays. -->
 <script src="https://gobblemon.com/brand/nav/nav.js?v=2" defer></script>
-<script src="app.js?v=59" defer></script>
+<script src="app.js?v=60" defer></script>
 
 <div id="columnModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="columnModalTitle">
   <div class="modal-backdrop" id="columnModalBackdrop"></div>

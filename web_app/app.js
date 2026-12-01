@@ -40,7 +40,7 @@
   // and { cache: 'no-store' } only bypasses the HTTP cache, never a
   // service worker's Cache Storage). The ?v= makes a dict change a
   // new cache key in every layer, exactly like DATA_V/LINKS_V.
-  var I18N_V = 3;
+  var I18N_V = 4;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -1426,10 +1426,13 @@
   }
 
   function cardHtml(c) {
+    var tags = (c.tags || []).map(function (tg) { return '#' + esc(tg); }).join(' ');
     return '<a class="card" href="#/set/' + c.slug + '">' +
       '<img src="' + c.thumb + '" alt="' + esc(c.title + t('card.altSuffix')) + '" loading="lazy" decoding="async" style="aspect-ratio:' + c.ratio + '">' +
       '<div class="card-body"><h2>' + esc(c.title) + '</h2>' +
-      '<p class="card-meta">' + esc(seriesTitle(c.batch)) + ' · ' + c.date + '</p></div></a>';
+      '<p class="card-meta">' + esc(seriesTitle(c.batch)) + ' · ' + c.date + '</p>' +
+      (tags ? '<p class="card-tags">' + tags + '</p>' : '') + '</div>' +
+      '<span class="card-arrow" aria-hidden="true">›</span></a>';
   }
 
   function esc(s) {
@@ -1438,8 +1441,76 @@
     });
   }
 
+  /* ---------- home feed: full-width list + infinite scroll ---------- */
+  // The feed is one card per row (see styles.css .grid). Paging is
+  // automatic: an IntersectionObserver watches #feedSentinel just
+  // below the feed and appends the next PAGE_SIZE sets as it nears
+  // the viewport. Appending — never a full re-render — is what keeps
+  // the scroll position: renderGrid() still does a full innerHTML
+  // rebuild, but only on a reset (route / search / filter / language
+  // change, where state.shown was just reset to PAGE_SIZE or the
+  // text is being re-rendered anyway). loadNextPage() is the only
+  // path that grows the list, and it only ever inserts after the
+  // last card, so nothing above the viewport moves.
+  // The old click-to-load button is gone: there is no
+  // fallback button. If IntersectionObserver is unavailable (a very
+  // old browser), renderGrid() instead shows the whole filtered
+  // list at once, so every set stays reachable without scrolling
+  // tricks — a button would be a second paging mechanism to keep
+  // in sync with the observer.
+  var HAS_IO = typeof window !== 'undefined' && 'IntersectionObserver' in window;
+  var feedLoading = false; // a page append is in flight; blocks duplicates
+  var feedObserver = null;
+  // How long the loading indicator stays up before the (local, near
+  // instant) append lands: long enough for the spinner to actually
+  // paint, short enough to feel instant.
+  var FEED_LOAD_DELAY_MS = 120;
+
+  // Loading indicator / end-of-list line / sentinel visibility for
+  // the current filtered list. Called from renderGrid() after every
+  // reset and from loadNextPage() after every append. The status
+  // lives in #feedStatus (aria-live="polite"), and #grid itself
+  // keeps its aria-live, so appended cards are announced too.
+  function updateFeedState(list) {
+    var loadingEl = $('feedLoading'), endEl = $('feedEnd'), sentinel = $('feedSentinel');
+    var allShown = list.length > 0 && state.shown >= list.length;
+    if (loadingEl) {
+      loadingEl.hidden = !feedLoading;
+      if (feedLoading) $('feedLoadingText').textContent = t('grid.loading');
+    }
+    if (endEl) {
+      endEl.hidden = !allShown;
+      if (allShown) endEl.textContent = t('grid.end').replace('{n}', list.length);
+    }
+    if (sentinel) sentinel.hidden = list.length === 0 || allShown;
+  }
+
+  function loadNextPage() {
+    if (feedLoading) return; // observer can fire repeatedly; one load at a time
+    var list = filtered();
+    if (state.shown >= list.length) { updateFeedState(list); return; }
+    feedLoading = true;
+    updateFeedState(list);
+    setTimeout(function () {
+      // Re-filter at append time: a search / filter change in the
+      // meantime resets state.shown and re-renders via renderGrid(),
+      // which also clears feedLoading — but guard anyway so a stale
+      // timer can never append cards from the old filter.
+      if (!feedLoading) return;
+      var fresh = filtered();
+      var next = fresh.slice(state.shown, state.shown + PAGE_SIZE);
+      if (next.length) {
+        $('grid').insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+        state.shown += next.length;
+      }
+      feedLoading = false;
+      updateFeedState(fresh);
+    }, FEED_LOAD_DELAY_MS);
+  }
+
   function renderGrid() {
     var list = filtered();
+    if (!HAS_IO) state.shown = list.length; // no observer: show everything
     var shown = list.slice(0, state.shown);
     $('grid').innerHTML = shown.map(cardHtml).join('');
     $('empty').hidden = list.length !== 0;
@@ -1447,7 +1518,8 @@
       (list.length === 1 ? t('grid.count.one') : t('grid.count.other').replace('{n}', list.length)) +
       (state.batch !== 'all' ? ' · ' + seriesTitle(state.batch) : '') +
       (state.topic ? ' · #' + state.topic : '');
-    $('loadMore').hidden = list.length <= state.shown;
+    feedLoading = false; // a reset cancels any in-flight append
+    updateFeedState(list);
     updateFilterFab();
   }
 
@@ -3165,9 +3237,19 @@
     else if (filterMq.addListener) filterMq.addListener(onFilterMqChange);
   }
 
-  $('loadMore').addEventListener('click', function () {
-    state.shown += PAGE_SIZE; renderGrid();
-  });
+  // Infinite scroll: the sentinel sits just below the feed; a
+  // 600px rootMargin starts the next page before the user reaches
+  // the bottom, so there is no visible gap. The observer stays
+  // attached for the life of the page — the sentinel is never
+  // removed from the DOM, only hidden once everything is shown
+  // (a hidden element never intersects, so no stray loads), and
+  // renderGrid() re-shows it on the next reset.
+  if (HAS_IO && $('feedSentinel')) {
+    feedObserver = new IntersectionObserver(function (entries) {
+      if (entries[0] && entries[0].isIntersecting) loadNextPage();
+    }, { rootMargin: '600px 0px' });
+    feedObserver.observe($('feedSentinel'));
+  }
 
   $('zoomBtn').addEventListener('click', function () { openReaderImage(); });
   $('magnifyBtn').addEventListener('click', function () { setMagnifyMode(!state.magnifyMode); });
