@@ -15,6 +15,15 @@
 // ids) + cart_type_0… (types) + cart_qty_0… (quantities) +
 // shop_type "cart", which the webhook reads to record one Order row
 // per cart line, amount = unit price x quantity.
+//
+// Hub visibility (Gobblemon admin, Round 1, ADMIN.md §5.4): before
+// the Stripe call, every resolved line is checked against the
+// public GET https://gobblemon.com/api/visibility — a set hidden
+// after the buyer added it is rejected with 400 hidden_item. The
+// client purges hidden lines first, but the client is not a gate.
+// If the visibility endpoint itself cannot be read, the checkout
+// proceeds (fail open — ADMIN.md §5.5; availability wins, and the
+// window is a brief outage only).
 "use strict";
 
 const {
@@ -28,6 +37,57 @@ const { cartCheckoutSchema, parseBody } = require("./schemas");
 const { fetchLinksData } = require("./admin-orders");
 
 const MAX_ITEMS = 50;
+
+const VISIBILITY_URL = "https://gobblemon.com/api/visibility";
+
+/**
+ * Fetch the ids the hub admin currently hides for Sutekka.
+ * Returns a Set of ids, or null when the endpoint cannot be read
+ * (non-OK status, bad shape, network error) — the caller fails
+ * OPEN on null and allows the checkout.
+ *
+ * @param {{ visibilityFetchFn?: Function }} [deps] test injection only
+ * @returns {Promise<Set<string> | null>}
+ */
+async function fetchHiddenIds(deps = {}) {
+  const doFetch = deps.visibilityFetchFn || fetch;
+  try {
+    const res = await doFetch(VISIBILITY_URL, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data)) return null;
+    const hidden = new Set();
+    for (const row of data) {
+      if (row && row.property === "sutekka" && row.hidden) {
+        hidden.add(String(row.id));
+      }
+    }
+    return hidden;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Whether one resolved cart line is hub-hidden. A set by its slug;
+ * the pack only when "complete-pack-30" itself is hidden (same
+ * own-flag rule as the client — a hidden set's stickers stay
+ * buyable via the pack until the pack is hidden); a single sticker
+ * when its parent set is hidden (via the payment-links entry's
+ * set_slug).
+ */
+function isHiddenItem(item, hiddenIds, linksData) {
+  if (item.type === "set") return hiddenIds.has(item.itemId);
+  if (item.type === "pack") return hiddenIds.has("complete-pack-30");
+  if (item.type === "single") {
+    const entry =
+      linksData && linksData.singles ? linksData.singles[item.itemId] : null;
+    return !!(entry && entry.set_slug && hiddenIds.has(entry.set_slug));
+  }
+  return false;
+}
 
 function clientIp(req) {
   const forwarded = req.headers && req.headers["x-forwarded-for"];
@@ -70,7 +130,7 @@ function resolveCartEntry(itemId, type, linksData) {
 /**
  * @param {import("http").IncomingMessage} req
  * @param {import("http").ServerResponse} res
- * @param {{ stripeSecret?: string, fetchFn?: Function, stripeFetchFn?: Function }} [deps] test injection only
+ * @param {{ stripeSecret?: string, fetchFn?: Function, stripeFetchFn?: Function, visibilityFetchFn?: Function }} [deps] test injection only
  */
 async function checkoutHandler(req, res, deps = {}) {
   try {
@@ -130,6 +190,19 @@ async function checkoutHandler(req, res, deps = {}) {
         quantity: item.quantity,
         priceId: entry.price_id,
       });
+    }
+    // Hub visibility (Round 1): reject any line the admin has
+    // hidden since it was added. Fail open when the endpoint
+    // cannot be read (fetchHiddenIds returns null) — see the file
+    // header. Shape mirrors unknown_item above: 400 + details.
+    const hiddenIds = await fetchHiddenIds(deps);
+    if (hiddenIds) {
+      for (const item of resolved) {
+        if (isHiddenItem(item, hiddenIds, linksData)) {
+          sendJson(res, 400, { error: "hidden_item", details: [item.itemId] });
+          return;
+        }
+      }
     }
     const params = new URLSearchParams();
     params.set("mode", "payment");

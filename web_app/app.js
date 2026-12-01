@@ -71,6 +71,7 @@
     linksFailed: false, // payment-links.json failed to load: prices are
     // unknown, so Checkout must hide (never "Checkout — S$0")
     siteSettings: null, // GET /api/settings: shopClosed, announcement, hiddenItems
+    hubVisibility: null, // GET https://gobblemon.com/api/visibility: hidden set slugs (Round 1, ADMIN.md §5.4); null = not loaded / failed — fail open to published
     admin: null, // admin session user ({ username }) or null
     adminSetupNeeded: false,
     adminOrdersPage: 1,
@@ -1456,6 +1457,10 @@
   function applyData(index, series) {
     state.sets = index.sets || [];
     state.series = (series && series.batches) || [];
+    // A hide that landed before the catalogue arrived could not
+    // resolve a single sticker's parent set at purge time; now
+    // that the sets are here, drop any hidden lines for good.
+    purgeHiddenCartLines();
     // Cards first: cardHtml carries almost no t() strings (only
     // the alt suffix, guarded by dictsReady), so the feed can
     // paint before the dicts resolve instead of waiting behind
@@ -1508,6 +1513,10 @@
     loadCart();
     loadLinks();
     loadSettings();
+    loadVisibility();
+    // Refresh in step with the endpoint's max-age=60, so a hide or
+    // unhide lands within about a minute without a reload.
+    setInterval(loadVisibility, VISIBILITY_REFRESH_MS);
   }
 
   /* ---------- filtering ---------- */
@@ -1515,6 +1524,7 @@
   function filtered() {
     var q = state.q.trim().toLowerCase();
     return state.sets.filter(function (c) {
+      if (isHubHidden(c.slug)) return false;
       if (state.batch !== 'all' && String(c.batch) !== String(state.batch)) return false;
       if (state.lang !== 'all' && c.lang !== state.lang) return false;
       if (state.topic && c.tags.indexOf(state.topic) === -1) return false;
@@ -1544,6 +1554,10 @@
   }
 
   function cardHtml(c, i) {
+    // Hub-hidden sets never render as cards — this also covers the
+    // set-page "More from this series" strip and bookmark cards,
+    // which call cardHtml() directly instead of filtered().
+    if (isHubHidden(c.slug)) return '';
     var tags = (c.tags || []).map(function (tg) { return '#' + esc(tg); }).join(' ');
     // Set price, from the payment links (state.links.sets, keyed by
     // slug; amount is cents — S$15 a set). No links loaded yet:
@@ -1879,7 +1893,18 @@
     if (!c) {
       readerEl.innerHTML = '<p class="empty">' + t('grid.notFound') + ' <a href="#/">' + t('grid.notFoundBack') + '</a>.</p>';
       showView('reader', moveFocus);
-      return;
+      return false;
+    }
+    // Hub visibility (Round 1): a hidden set is not browsable, even
+    // by direct link. Redirect home instead of rendering the
+    // not-found path: that path replaces readerEl.innerHTML, which
+    // destroys the reader markup (and its wired buttons) until a
+    // reload — so a hidden-then-unhidden set would stay broken.
+    // Redirecting keeps the reader intact for the unhide.
+    if (isHubHidden(slug)) {
+      if ((location.hash || '') !== '#/') location.hash = '#/';
+      else showView('home', moveFocus);
+      return false;
     }
     // Restore the reader markup if it was replaced by the not-found message.
     if (!$('setTitle')) location.hash = '#/';
@@ -1905,7 +1930,7 @@
     $('behindAngle').textContent = c.angle || '';
     $('behindFacts').textContent = c.tags.length ? t('reader.behindTopics') + c.tags.join(', ') : '';
 
-    var batchList = state.sets.filter(function (x) { return x.batch === c.batch; });
+    var batchList = state.sets.filter(function (x) { return x.batch === c.batch && !isHubHidden(x.slug); });
     var i = batchList.findIndex(function (x) { return x.slug === slug; });
     var prev = batchList[i - 1], next = batchList[i + 1];
     var prevLink = $('prevLink'), nextLink = $('nextLink');
@@ -1926,6 +1951,7 @@
     loadBookmarkState(slug);
     renderBuyButtons();
     renderCartButtons();
+    return true;
   }
 
   /* ---------- routing ---------- */
@@ -1993,10 +2019,12 @@
     if (parts[0] === 'cart') { showView('home', true); openCartDrawer(true); return; }
     if (parts[0] === 'kangle') { renderAdmin(parts.slice(1)); showView('admin', true); window.scrollTo(0, 0); return; }
     if (parts[0] === 'set' && parts[1]) {
-      openSet(parts[1], true);
       // Deep link to one sticker: #/set/<slug>/sticker/<n> opens the set
       // with that sticker's modal already open (shared links use it).
-      if (parts[2] === 'sticker' && parts[3]) openStickerModal(parts[3]);
+      // openSet returns false for an unknown or hidden slug: a
+      // sticker deep link must not open over the not-found page
+      // (or the home view a hidden set redirects to).
+      if (openSet(parts[1], true) && parts[2] === 'sticker' && parts[3]) openStickerModal(parts[3]);
       return;
     }
     if (parts[0] === 'about') { showView('about', true); window.scrollTo(0, 0); return; }
@@ -2032,6 +2060,9 @@
     fetchJson('data/payment-links.json?v=' + LINKS_V).then(function (d) {
       state.links = d;
       state.linksFailed = false;
+      // Same re-purge as applyData: the flags may have arrived
+      // before the links, so a single's set_slug was unresolvable.
+      purgeHiddenCartLines();
       // The pack text (t('pack.text')) and the cart steppers
       // (t('cart.addToCart')) flashed as raw keys when the links
       // beat the dicts on cold load — hold them until the dicts
@@ -2067,6 +2098,10 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         state.siteSettings = d;
+        // Same re-purge as applyData/loadLinks: the settings may
+        // have arrived after the catalogue/links purges ran, so a
+        // hiddenItems line could have survived them.
+        purgeHiddenCartLines();
         var ann = $('announcement');
         if (ann) {
           if (d.announcement) { ann.textContent = d.announcement; ann.hidden = false; }
@@ -2097,6 +2132,104 @@
     return !!(state.siteSettings && state.siteSettings.hiddenItems && state.siteSettings.hiddenItems.indexOf(itemId) !== -1);
   }
 
+  /* ---------- hub visibility (Gobblemon admin, Round 1) ----------
+   * The hub admin (ADMIN.md §5.4) publishes GET
+   * https://gobblemon.com/api/visibility → [{property, id, hidden}]
+   * (public, max-age=60, CORS *). Sutekka reads it the same way it
+   * reads /api/settings (loadSettings, above): cache: 'no-store',
+   * re-render on arrival, fail open to published when the call
+   * fails or has not loaded yet — visibility must never block the
+   * page, and a store outage must never hide the catalogue.
+   *
+   * ROUND 1 LIMITATION: hiding removes the set from browsing
+   * (feed, series strip, bookmarks) and from the set route. The
+   * Complete Pack still contains a hidden set's stickers until
+   * the pack itself (complete-pack-30) is hidden — the pack is a
+   * separate purchasable item, hidden only on its own flag (see
+   * renderPackCard). Direct static URLs and cached images may
+   * still resolve; hiding is not retraction (ADMIN.md §5.4). */
+  var VISIBILITY_URL = 'https://gobblemon.com/api/visibility';
+  var VISIBILITY_REFRESH_MS = 60000; // match the endpoint's max-age=60
+
+  function isHubHidden(id) {
+    return !!(state.hubVisibility && state.hubVisibility.indexOf(id) !== -1);
+  }
+
+  /* Hub-hidden check for one buyable item: a set by its slug, the
+   * pack by its pseudo-id, a single sticker by its parent set's
+   * slug (from the catalogue record, or the payment-links entry's
+   * set_slug when the catalogue has not loaded yet). */
+  function isHubHiddenItem(type, itemId) {
+    if (type === 'set') return isHubHidden(itemId);
+    if (type === 'pack') return isHubHidden('complete-pack-30');
+    if (type === 'single') {
+      var rec = findStickerRecord(itemId);
+      if (rec && rec.setSlug) return isHubHidden(rec.setSlug);
+      var entry = state.links && state.links.singles ? state.links.singles[itemId] : null;
+      if (entry && entry.set_slug) return isHubHidden(entry.set_slug);
+      // Last resort, no data needed: a sticker id is "<set-slug>-NN"
+      // (see bookmarkCardHtml) — the parent set is the id minus the
+      // trailing -NN. Set slugs never end in -NN, so this cannot
+      // misfire. It matters because the visibility flags can arrive
+      // before the catalogue / payment links have loaded.
+      var m = String(itemId).match(/^(.*)-\d{2}$/);
+      return m ? isHubHidden(m[1]) : false;
+    }
+    return false;
+  }
+
+  /* A cart line is unbuyable when its item is hub-hidden, or when
+   * the Sutekka admin's own hiddenItems flag covers it (the same
+   * rule setQty already enforces for adding). */
+  function isCartLineHidden(it) {
+    return isHubHiddenItem(it.type, it.itemId) || itemHidden(it.itemId);
+  }
+
+  /* Drop hidden lines from the cart, silently (no toast spam): a
+   * line added before the hide must not survive to checkout. Uses
+   * saveCart() so the badge, the server-synced cart and the drawer
+   * all follow; renderCartButtons() refreshes the steppers. */
+  function purgeHiddenCartLines() {
+    if (!state.cart.length) return;
+    var kept = state.cart.filter(function (it) { return !isCartLineHidden(it); });
+    if (kept.length === state.cart.length) return;
+    state.cart = kept;
+    saveCart();
+    renderCartButtons();
+    renderCart();
+  }
+
+  function applyVisibility(rows) {
+    var hidden = [];
+    (rows || []).forEach(function (r) {
+      if (r && r.property === 'sutekka' && r.hidden) hidden.push(String(r.id));
+    });
+    // No change since the last fetch: skip the re-render — the
+    // 60 s refresh must not rebuild the feed under the reader.
+    var changed = JSON.stringify(hidden) !== JSON.stringify(state.hubVisibility);
+    state.hubVisibility = hidden;
+    if (!changed) return;
+    purgeHiddenCartLines();
+    renderGrid();
+    renderPackCard();
+    renderBuyButtons();
+    renderCartButtons();
+    if ($('cartDrawer') && $('cartDrawer').classList.contains('open')) renderCart();
+    // Kicked off a set that has just been hidden: send the reader
+    // home (openSet redirects; see the gate there).
+    if (state.currentSlug && isHubHidden(state.currentSlug) && !readerEl.hidden) {
+      closeAllModals();
+      openSet(state.currentSlug);
+    }
+  }
+
+  function loadVisibility() {
+    fetch(VISIBILITY_URL, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { applyVisibility(Array.isArray(d) ? d : []); })
+      .catch(function () { /* visibility unavailable — fail open, everything stays published */ });
+  }
+
   function buyUrl(type, itemId) {
     var links = state.links;
     if (!links) return null;
@@ -2110,7 +2243,7 @@
   function openBuyLink(type, itemId) {
     var url = buyUrl(type, itemId);
     if (!url) return;
-    if (shopClosed() || itemHidden(itemId) || buyButtonsHidden()) return;
+    if (shopClosed() || itemHidden(itemId) || buyButtonsHidden() || isHubHiddenItem(type, itemId)) return;
     gaEvent('buy_click', { type: type, item: itemId });
     location.href = url;
   }
@@ -2123,7 +2256,7 @@
     // re-render once the dicts arrive (see afterDicts there).
     if (!dictsReady()) { btn.hidden = true; return; }
     var entry = state.links && state.currentSlug ? state.links.sets[state.currentSlug] : null;
-    if (!entry || shopClosed() || itemHidden(state.currentSlug) || buyButtonsHidden()) { btn.hidden = true; return; }
+    if (!entry || shopClosed() || itemHidden(state.currentSlug) || buyButtonsHidden() || isHubHidden(state.currentSlug)) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.innerHTML = '<i class="fi fi-br-credit-card"></i> ' + t('reader.buySet').replace('{amount}', priceLabel(entry.amount));
   }
@@ -2134,7 +2267,7 @@
     if (!btn || !s) return;
     if (!dictsReady()) { btn.hidden = true; return; }
     var entry = state.links ? state.links.singles[s.id] : null;
-    if (!entry || shopClosed() || itemHidden(s.id) || buyButtonsHidden()) { btn.hidden = true; return; }
+    if (!entry || shopClosed() || itemHidden(s.id) || buyButtonsHidden() || isHubHiddenItem('single', s.id)) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.innerHTML = '<i class="fi fi-br-credit-card"></i> ' + t('sticker.buy').replace('{amount}', priceLabel(entry.amount));
   }
@@ -2166,7 +2299,12 @@
     // it. It re-renders once the dicts arrive (see afterDicts in
     // loadLinks/loadSettings and renderDynamicText).
     if (!dictsReady()) return;
-    if (shopClosed() || itemHidden('complete-pack-30')) { card.hidden = true; return; }
+    // The pack hides only on its own flag (hub complete-pack-30 or
+    // the admin hiddenItems entry) — NOT when a constituent set is
+    // hidden. The pack is a separate purchasable item; a hidden
+    // set's stickers stay buyable via the pack until the pack
+    // itself is hidden (Round 1 limitation, see loadVisibility).
+    if (shopClosed() || itemHidden('complete-pack-30') || isHubHidden('complete-pack-30')) { card.hidden = true; return; }
     // Empty filtered list (a search / filter with no matches): the
     // pack must not render under the "Nothing matches…" line.
     // renderGrid() calls renderPackCard() on every reset, so a
@@ -2319,6 +2457,9 @@
           state.cart = merged;
           saveCart();
         }
+        // The server cart may hold a line hidden since the last
+        // sync; the merge must not resurrect it.
+        purgeHiddenCartLines();
       })
       .catch(function () { /* server unreachable — local cart untouched */ });
   }
@@ -2403,14 +2544,19 @@
    * Setting 0 removes the line. Quantities multiply the price; the
    * download is still the one PNG file per item. */
   function setQty(type, itemId, qty) {
-    if (shopClosed() || itemHidden(itemId)) return;
     qty = Math.max(0, Math.min(99, qty | 0));
     var it = findCartItem(itemId);
+    // Removal (qty 0) must always work — even for a hidden item.
+    // The old guard below early-returned for hidden items, so the
+    // drawer's "−" stepper could not remove a line added before
+    // the hide; only the explicit Remove button could.
     if (qty === 0) {
       if (it) state.cart = state.cart.filter(function (x) { return x.itemId !== itemId; });
     } else if (it) {
+      if (shopClosed() || itemHidden(itemId) || isHubHiddenItem(type, itemId)) return;
       it.qty = qty;
     } else {
+      if (shopClosed() || itemHidden(itemId) || isHubHiddenItem(type, itemId)) return;
       if (!cartEntry(itemId, type)) return;
       state.cart.push({ itemId: itemId, type: type, qty: qty });
       // First add of this item: the label flip + badge alone are
@@ -2506,7 +2652,7 @@
   function setStepper(el, itemId, type, label) {
     if (!el) return;
     var entry = itemId && state.links ? cartEntry(itemId, type) : null;
-    if (!entry || shopClosed() || itemHidden(itemId)) {
+    if (!entry || shopClosed() || itemHidden(itemId) || isHubHiddenItem(type, itemId)) {
       el.hidden = true;
       if (label) label.hidden = true;
       return;
@@ -2721,6 +2867,8 @@
     // anything to lose.
     if (state.cart.length && !window.confirm(t('cart.draftRestoreConfirm'))) return;
     state.cart = d.items.filter(function (it) { return it && typeof it.itemId === 'string'; });
+    // A draft saved before a hide must not resurrect hidden lines.
+    purgeHiddenCartLines();
     saveCart();
     renderCartButtons();
     renderCart();
@@ -2742,9 +2890,17 @@
   }
 
   function checkoutCart() {
+    // A hide that landed after the lines were added: drop them
+    // before anything is sent, so a hidden item can never be
+    // charged. Chosen over refusing checkout: the drawer re-renders
+    // to the remaining lines (or the empty state), which is the
+    // feedback — and the server re-checks anyway (see
+    // api/_lib/order-checkout.js). purgeHiddenCartLines() rebuilds
+    // the drawer, so read the button/message AFTER it.
+    purgeHiddenCartLines();
+    if (!state.cart.length) return;
     var msg = $('checkoutMsg');
     var btn = $('checkoutBtn');
-    if (!state.cart.length) return;
     if (btn) btn.disabled = true;
     if (msg) msg.textContent = t('cart.creating');
     fetch('/api/orders/checkout', {
@@ -2767,6 +2923,16 @@
           var badIt = badId ? findCartItem(badId) : null;
           var badEntry = badIt ? cartEntry(badIt.itemId, badIt.type) : null;
           msg.innerHTML = checkoutRetryHtml(badEntry ? t('cart.unknownItemNamed').replace('{title}', badEntry.title) : t('cart.unknownItem'));
+        } else if (x.status === 400 && x.d.error === 'hidden_item') {
+          // Server-side visibility check (api/_lib/order-checkout.js):
+          // a line hidden after this page loaded. Drop it from the
+          // cart and say so with the existing "no longer sold" copy
+          // — no new i18n key.
+          var hiddenId = (x.d.details && x.d.details[0]) || x.d.itemId || x.d.item || null;
+          var hiddenIt = hiddenId ? findCartItem(hiddenId) : null;
+          var hiddenEntry = hiddenIt ? cartEntry(hiddenIt.itemId, hiddenIt.type) : null;
+          msg.innerHTML = checkoutRetryHtml(hiddenEntry ? t('cart.unknownItemNamed').replace('{title}', hiddenEntry.title) : t('cart.unknownItem'));
+          purgeHiddenCartLines();
         } else if (x.status === 429) {
           msg.textContent = t('cart.tooMany');
         } else {
