@@ -48,7 +48,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 <link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
@@ -77,12 +77,12 @@
   </div>
 </header>
 
-<main id="home" class="view">
+<main id="home" class="view" tabindex="-1">
   <section class="intro">
-    <h1 data-i18n="intro.title">时事专栏，变成贴纸。</h1>
-    <p class="intro-tagline" data-i18n="intro.tagline">发现。收藏。表达。</p>
+    <h1 data-i18n="intro.title">Current-affairs columns, turned into stickers.</h1>
+    <p class="intro-tagline" data-i18n="intro.tagline">Discover. Collect. Express.</p>
     <p id="announcement" class="announcement" hidden></p>
-    <p data-i18n="intro.body">一张贴纸讲一个点。每一套先从一篇调研过的专栏出发，核实事实，找到角度，再画出来——贴纸里的每个事实都先被查过。</p>
+    <p data-i18n="intro.body">One sticker, one point. Every set starts from a researched column — facts checked, angles found, then drawn. Every fact on a sticker was checked first.</p>
   </section>
 
   <!-- Filter sheet: on desktop this wrapper is display:contents, so
@@ -97,52 +97,64 @@
     </div>
 
   <section class="controls">
-    <input id="search" type="search" placeholder="搜索标题、角度、标签…" autocomplete="off" aria-label="Search sticker sets" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.aria">
+    <input id="search" type="search" placeholder="Search titles, angles, tags…" autocomplete="off" aria-label="Search sticker sets" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.aria">
     <div class="lang-toggle" role="group" aria-label="Language" data-i18n-aria="filter.groupAria">
-      <button data-lang="all" class="active" data-i18n="filter.all">All</button>
-      <button data-lang="zh">中文</button>
-      <button data-lang="en">EN</button>
+      <button data-lang="all" class="active" aria-pressed="true" data-i18n="filter.all">All</button>
+      <button data-lang="zh" aria-pressed="false">中文</button>
+      <button data-lang="en" aria-pressed="false">EN</button>
     </div>
   </section>
 
   <section id="chips" class="chips" aria-label="Series" data-i18n-aria="chips.groupAria"></section>
   <section id="topics" class="topics" aria-label="Topics" data-i18n-aria="topics.groupAria"></section>
 
-    <button type="button" class="filter-sheet-apply" id="filterSheetApply" data-i18n="filter.showResults">Show results</button>
+    <button type="button" class="filter-sheet-apply" id="filterSheetApply" data-i18n="filter.done">Done</button>
   </div>
   <div class="filter-sheet-backdrop" id="filterSheetBackdrop" hidden></div>
   <button type="button" class="filter-fab" id="filterFab" aria-expanded="false" aria-controls="filterSheet"><i class="fi fi-br-search"></i><span class="filter-fab-label" data-i18n="filter.fab">Search &amp; filters</span><span class="filter-fab-count" id="filterFabCount" hidden aria-hidden="true">0</span></button>
 
-  <p id="count" class="count"></p>
-  <section id="grid" class="grid" aria-live="polite"></section>
-  <p id="empty" class="empty" hidden data-i18n="grid.empty">Nothing matches. Try a different word, or clear the search.</p>
+  <p id="count" class="count" aria-live="polite"></p>
+  <!-- First paint: a static English line while the sets load, so the
+    feed is never an empty box on a slow connection. renderGrid()
+    replaces it with the cards (and clears it on an empty result);
+    it is plain static text, not a data-i18n string, so it never
+    renders as a raw key. -->
+  <section id="grid" class="grid"><p class="empty">Loading sets…</p></section>
+  <p id="empty" class="empty" role="status" hidden data-i18n="grid.empty">Nothing matches. Try a different word, or clear the search.</p>
   <!-- Infinite scroll: the sentinel below the feed triggers the next
        page as it nears the viewport (see app.js); #feedStatus shows
        the loading indicator while a page appends, then the
-       end-of-list line once every matching set is shown. The Complete
-       Pack card below stays after the end state, so it is reached
-       once the feed is fully scrolled. -->
+       end-of-list line once every matching set is shown. The
+       30-sticker pack card sits between the sentinel and the end
+       line, so it is reached once the feed is fully scrolled, above
+       the end line — and renderPackCard() hides it entirely when
+       the filtered list is empty, so it never renders under
+       "Nothing matches…". -->
   <div id="feedSentinel" class="feed-sentinel" aria-hidden="true"></div>
-  <div id="feedStatus" aria-live="polite">
-    <p id="feedLoading" class="feed-loading" hidden><span class="feed-spinner" aria-hidden="true"></span><span id="feedLoadingText">Loading more sets…</span></p>
-    <p id="feedEnd" class="feed-end" hidden></p>
-  </div>
   <section id="packCard" class="pack-card" hidden>
-    <h2 data-i18n="pack.heading">Complete Pack — 30 stickers</h2>
+    <h2 data-i18n="pack.heading">30-Sticker Pack</h2>
     <p id="packCardText"></p>
     <button id="packBuyBtn"><i class="fi fi-br-credit-card"></i> <span data-i18n="pack.buy">Buy the pack</span></button>
     <span class="add-cart-group"><span class="add-cart-label" id="packAddLabel" hidden><i class="fi fi-br-shopping-bag"></i> Add to cart</span>
     <span class="qty-stepper" id="packCartStepper"><button type="button" data-step="dec" aria-label="One fewer" data-i18n-aria="cart.oneFewer">−</button><span class="qty-count">0</span><button type="button" data-step="inc" aria-label="One more" data-i18n-aria="cart.oneMore">+</button></span></span>
     <p class="meta" data-i18n="pack.meta">One-time purchase · PayNow &amp; cards · Download right after payment</p>
   </section>
+  <div id="feedStatus" aria-live="polite">
+    <p id="feedLoading" class="feed-loading" hidden><span class="feed-spinner" aria-hidden="true"></span><span id="feedLoadingText">Loading more sets…</span></p>
+    <p id="feedEnd" class="feed-end" hidden></p>
+  </div>
 </main>
 
-<main id="reader" class="view" hidden>
+<main id="reader" class="view" tabindex="-1" hidden>
   <p class="crumbs"><a href="#/" id="backLink" data-i18n="reader.back">← All sticker sets</a> <span id="crumbBatch"></span></p>
   <h1 id="setTitle"></h1>
+  <p id="setExplainer" class="meta set-explainer" data-i18n="reader.setExplainer">One sticker, one point. This set comes from one researched column — and every sticker is a downloadable purchase.</p>
   <p id="setMeta" class="meta"></p>
   <figure id="stage" class="stage">
-    <img id="setImg" alt="" decoding="async" tabindex="0" role="button" aria-label="View full-size sheet">
+    <!-- The sheet image is the set page's largest content: load it
+      eagerly and at high priority (the grid's first card already
+      gets fetchpriority, but the reader starts from a cold img). -->
+    <img id="setImg" alt="" decoding="async" fetchpriority="high" loading="eager" tabindex="0" role="button" aria-label="View full-size sheet">
     <div id="sheetLens" class="sheet-lens" hidden aria-hidden="true"></div>
   </figure>
   <div class="reader-tools">
@@ -161,11 +173,11 @@
         </span></span>
     </div>
     <button id="shareBtn"><i class="fi fi-br-share"></i> <span data-i18n="reader.share">Share this set</span></button>
-    <button id="bookmarkBtn" aria-pressed="false"><i class="fi fi-br-bookmark"></i> Bookmark</button>
-    <button id="buySetBtn"><i class="fi fi-br-credit-card"></i> Buy this set</button>
+    <button id="bookmarkBtn" aria-pressed="false"><i class="fi fi-br-bookmark"></i> <span data-i18n="reader.bookmark">Bookmark</span></button>
+    <button id="buySetBtn"><i class="fi fi-br-credit-card"></i> <span data-i18n="reader.buySetLabel">Buy this set</span></button>
     <span class="add-cart-group"><span class="add-cart-label" id="setAddLabel" hidden><i class="fi fi-br-shopping-bag"></i> Add to cart</span>
     <span class="qty-stepper" id="cartSetStepper"><button type="button" data-step="dec" aria-label="One fewer" data-i18n-aria="cart.oneFewer">−</button><span class="qty-count">0</span><button type="button" data-step="inc" aria-label="One more" data-i18n-aria="cart.oneMore">+</button></span></span>
-    <button id="columnBtn" class="tap-me"><i class="fi fi-br-newspaper"></i> <span data-i18n="reader.column">专栏原文</span></button>
+    <button id="columnBtn" class="tap-me" title="Read the source column" data-i18n-title="reader.columnTip"><i class="fi fi-br-newspaper"></i> <span data-i18n="reader.column">Read the source column</span></button>
     <span id="shareMsg" class="share-msg" aria-live="polite"></span>
   </div>
   <details id="charSheet" class="char-sheet">
@@ -175,10 +187,11 @@
       <figcaption id="charSheetCast"></figcaption>
     </figure>
   </details>
+  <h2 id="stickerGridHeading" data-i18n="reader.stickerGridHeading">Tap a sticker to read the point behind it</h2>
   <section id="stickerGrid" class="stickers-grid" aria-label="Stickers in this set"></section>
   <section class="engage" aria-label="Reactions and comments">
     <div class="like-row">
-      <button id="likeBtn" aria-pressed="false"><i class="fi fi-br-heart"></i> Like</button>
+      <button id="likeBtn" aria-pressed="false"><i class="fi fi-br-heart"></i> <span data-i18n="reader.like">Like</span></button>
       <span id="likeCount" class="like-count"></span>
       <span id="likeNote" class="like-note" aria-live="polite"></span>
     </div>
@@ -188,8 +201,11 @@
       <p id="commentMsg" class="comment-msg" aria-live="polite"></p>
       <p id="replyHint" class="reply-hint" hidden></p>
       <form id="commentForm" class="comment-form" onsubmit="return false;">
-        <textarea id="commentText" rows="3" maxlength="1000" placeholder="Say something about this sticker set…" required aria-label="Your comment" data-i18n-placeholder="comments.textPlaceholder" data-i18n-aria="comments.textPlaceholder"></textarea>
-        <button type="submit" data-i18n="comments.post">Post comment</button>
+        <!-- Disabled until loadComments() confirms the endpoint is
+          up: a failed load leaves the "still being set up" note
+          above a form that cannot post. -->
+        <textarea id="commentText" rows="3" maxlength="1000" placeholder="Say something about this sticker set…" required aria-label="Your comment" data-i18n-placeholder="comments.textPlaceholder" data-i18n-aria="comments.textPlaceholder" disabled></textarea>
+        <button type="submit" data-i18n="comments.post" disabled>Post comment</button>
       </form>
     </div>
   </section>
@@ -201,19 +217,18 @@
     <summary data-i18n="reader.behindHeading">The story behind it</summary>
     <p id="behindAngle"></p>
     <p id="behindFacts" class="facts"></p>
-    <p class="qa-line" id="behindQa"></p>
   </details>
   <section class="more-series">
     <h2 data-i18n="reader.moreSeries">More from this series</h2>
     <div id="seriesStrip" class="strip"></div>
   </section>
   <div class="mobile-actions" id="mobileActions">
-    <button id="mobileSaveBtn" aria-pressed="false" data-bookmarked="false"><i class="fi fi-br-bookmark"></i> Save</button>
+    <button id="mobileSaveBtn" aria-pressed="false" data-bookmarked="false"><i class="fi fi-br-bookmark"></i> <span data-i18n="reader.save">Save</span></button>
     <button id="mobileShareBtn"><i class="fi fi-br-share"></i> <span data-i18n="reader.shareShort">Share</span></button>
   </div>
 </main>
 
-<main id="about" class="view" hidden>
+<main id="about" class="view" tabindex="-1" hidden>
   <h1 data-i18n="about.heading">About</h1>
   <p data-i18n="about.p1">gobblemon.com turns current-affairs columns into sticker sets — a different way to learn what's happening in the world, and a fun one. One sticker, one point: each set takes a big story and breaks it into eight small pictures you can actually remember.</p>
   <p data-i18n="about.p2">Every fact on a sticker is checked before it's drawn. If something is reported but not confirmed, the sticker says so — a picture never states an unconfirmed claim as fact.</p>
@@ -229,32 +244,32 @@
   </form>
 </main>
 
-<main id="login" class="view" hidden>
+<main id="login" class="view" tabindex="-1" hidden>
   <h1 data-i18n="login.heading">Sign in</h1>
   <div id="loginBody"><p>Checking sign-in…</p></div>
 </main>
 
-<main id="profile" class="view" hidden>
+<main id="profile" class="view" tabindex="-1" hidden>
   <h1 data-i18n="profile.heading">Profile</h1>
   <div id="profileBody"><p data-i18n="common.loading">Loading…</p></div>
 </main>
 
-<main id="bookmarks" class="view" hidden>
+<main id="bookmarks" class="view" tabindex="-1" hidden>
   <h1 data-i18n="saved.bookmarksHeading">Bookmarks</h1>
   <div id="bookmarksBody"><p data-i18n="common.loading">Loading…</p></div>
 </main>
 
-<main id="collections" class="view" hidden>
+<main id="collections" class="view" tabindex="-1" hidden>
   <h1 data-i18n="saved.collectionsHeading">Collections</h1>
   <div id="collectionsBody"><p data-i18n="common.loading">Loading…</p></div>
 </main>
 
-<main id="gallery" class="view" hidden>
+<main id="gallery" class="view" tabindex="-1" hidden>
   <h1 data-i18n="gallery.heading">Your gallery</h1>
   <div id="galleryBody"><p data-i18n="common.loading">Loading…</p></div>
 </main>
 
-<main id="download" class="view" hidden>
+<main id="download" class="view" tabindex="-1" hidden>
   <h1 data-i18n="download.heading">Your download</h1>
   <div id="downloadBody"><p data-i18n="common.loading">Loading…</p></div>
   <section class="find-order">
@@ -269,13 +284,16 @@
   </section>
 </main>
 
-<main id="admin" class="view" hidden>
+<main id="admin" class="view" tabindex="-1" hidden>
   <h1>Shop admin</h1>
   <div id="adminBody"><p>Loading…</p></div>
 </main>
 
 <footer class="foot">
-  <p>Sticker Showcase · gobblemon.com — <span data-i18n="foot.tagline">current affairs, in stickers.</span> · <a href="#/about" data-i18n="foot.feedback">Send feedback</a> · Icons: Uicons by <a href="https://www.flaticon.com/uicons">Flaticon</a> · Decorative stickers by <a href="https://www.flaticon.com/authors/stickers">Stickers</a> on Flaticon</p>
+  <!-- The dash + tagline + middot stay on one line: on a phone the
+    segment used to wrap apart and read as "—current affairs, in
+    stickers.·" with the separators stranded. -->
+  <p>Sticker Showcase · gobblemon.com <span class="foot-seg">— <span data-i18n="foot.tagline">current affairs, in stickers.</span> ·</span> <a href="#/about" data-i18n="foot.feedback">Send feedback</a> · Icons: Uicons by <a href="https://www.flaticon.com/uicons">Flaticon</a> · Decorative stickers by <a href="https://www.flaticon.com/authors/stickers">Stickers</a> on Flaticon</p>
 </footer>
 
 <!-- Shared navbar (hub-owned): defer keeps document order, so nav.js
@@ -283,12 +301,24 @@
   If the hub asset fails, app.js guards every GobbleNav call and the
   static fallback header above stays. -->
 <script src="https://gobblemon.com/brand/nav/nav.js?v=2" defer></script>
-<script src="app.js?v=60" defer></script>
+<script src="app.js?v=61" defer></script>
+
+<!-- Toast: one transient message for actions whose result is
+  otherwise invisible (adding to the cart, saving a draft). -->
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <div id="columnModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="columnModalTitle">
   <div class="modal-backdrop" id="columnModalBackdrop"></div>
   <div class="modal-box">
     <button id="columnModalClose" class="modal-close" aria-label="Close" data-i18n-aria="common.close">×</button>
+    <!-- In-modal UI-language switch: EN/中文, wired to setLang()
+      (see app.js). It re-labels the modal chrome only — the column
+      body stays in its source language. Inside the modal-box, so
+      nothing is raised above the modal. -->
+    <div class="modal-lang" role="group" aria-label="Language" data-i18n-aria="filter.groupAria">
+      <button type="button" data-modal-lang="en" class="active" aria-pressed="true">EN</button>
+      <button type="button" data-modal-lang="zh" aria-pressed="false">中文</button>
+    </div>
     <h2 id="columnModalTitle"></h2>
     <div id="columnModalBody" class="modal-body"></div>
   </div>
@@ -304,14 +334,16 @@
     <img id="stickerModalImg" alt="" class="sticker-modal-img">
     <p class="sticker-modal-ja" id="stickerModalJa"></p>
     <p class="sticker-modal-zh" id="stickerModalZh"></p>
-    <p><strong data-i18n="sticker.what">这张讲什么：</strong><span id="stickerModalPoint"></span></p>
-    <p><strong data-i18n="sticker.scene">画面：</strong><span id="stickerModalScene"></span></p>
+    <p><strong data-i18n="sticker.what">这张讲什么：</strong> <span id="stickerModalPoint"></span></p>
+    <p><strong data-i18n="sticker.scene">画面：</strong> <span id="stickerModalScene"></span></p>
     <div class="sticker-actions">
-      <button id="stickerLikeBtn" aria-pressed="false"><i class="fi fi-br-heart"></i> Like</button>
+      <button id="stickerLikeBtn" aria-pressed="false"><i class="fi fi-br-heart"></i> <span data-i18n="reader.like">Like</span></button>
       <span id="stickerLikeCount" class="meta"></span>
-      <button id="stickerBookmarkBtn" aria-pressed="false" data-bookmarked="false"><i class="fi fi-br-bookmark"></i> Collect</button>
-      <button id="stickerBuyBtn"><i class="fi fi-br-credit-card"></i> Buy</button>
-      <span class="add-cart-group"><span class="add-cart-label" id="stickerAddLabel" hidden><i class="fi fi-br-shopping-bag"></i> Add to cart</span>
+      <button id="stickerBookmarkBtn" aria-pressed="false" data-bookmarked="false"><i class="fi fi-br-bookmark"></i> <span data-i18n="sticker.collect">Collect</span></button>
+      <button id="stickerBuyBtn"><i class="fi fi-br-credit-card"></i> <span data-i18n="sticker.buyLabel">Buy</span></button>
+      <!-- The label is a real button: at qty 0 a tap adds one, once
+        in the bag it opens the drawer (see app.js). -->
+      <span class="add-cart-group"><button type="button" class="add-cart-label" id="stickerAddLabel" hidden><i class="fi fi-br-shopping-bag"></i> Add to cart</button>
       <span class="qty-stepper" id="stickerCartStepper"><button type="button" data-step="dec" aria-label="One fewer" data-i18n-aria="cart.oneFewer">−</button><span class="qty-count">0</span><button type="button" data-step="inc" aria-label="One more" data-i18n-aria="cart.oneMore">+</button></span></span>
       <button id="stickerShareBtn"><i class="fi fi-br-share"></i> <span data-i18n="reader.shareShort">Share</span></button>
       <span id="stickerShareMsg" class="comment-msg" aria-live="polite"></span>
@@ -327,7 +359,7 @@
   </div>
 </div>
 <div id="cartDrawerBackdrop" class="drawer-backdrop"></div>
-<aside id="cartDrawer" class="drawer" aria-label="Your cart">
+<aside id="cartDrawer" class="drawer" role="dialog" aria-modal="true" aria-label="Your cart">
   <div class="drawer-head">
     <h2 data-i18n="cart.title">Your cart</h2>
     <button id="cartDrawerClose" class="modal-close" aria-label="Close cart" data-i18n-aria="cart.closeAria">×</button>
@@ -339,11 +371,13 @@
   <div class="modal-box remove-modal-box">
     <button id="removeModalClose" class="modal-close" aria-label="Close" data-i18n-aria="common.close">×</button>
     <img id="removeModalImg" src="thumbs/riemann-rashomon-01.jpg" alt="Lili the rabbit" class="remove-modal-img" data-i18n-alt="remove.imgAlt">
-    <h2 id="removeModalTitle">Wait — let me ask first?</h2>
+    <!-- Plain confirmation: "Remove" is the primary button,
+      "Keep it" the secondary, neutral wording (see app.js). -->
+    <h2 id="removeModalTitle">Remove this item?</h2>
     <p id="removeModalText"></p>
     <div class="remove-modal-actions">
-      <button id="removeModalKeep" class="btn remove-modal-keep">Keep it in my bag</button>
-      <button id="removeModalConfirm" class="remove-modal-confirm">Yes, remove it</button>
+      <button id="removeModalConfirm" class="btn remove-modal-confirm">Remove</button>
+      <button id="removeModalKeep" class="remove-modal-keep">Keep it</button>
     </div>
   </div>
 </div>

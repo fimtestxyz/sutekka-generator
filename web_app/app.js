@@ -22,7 +22,9 @@
   // worker, or the localStorage copy above (its key carries the same
   // version) — can serve stale data after a deploy. The ?v= on
   // app.js/styles.css is the same idea for the shell; all three
-  // numbers move together.
+  // numbers move together. data/series.json and data/config.json
+  // carry the same ?v= (the worker precaches them under it), so a
+  // content change there gets the same treatment as an index change.
   var DATA_V = 12;
   // LINKS_V: bump whenever data/payment-links.json changes — a new
   // product, a new price, or a new link. Same cache-busting idea as
@@ -40,7 +42,7 @@
   // and { cache: 'no-store' } only bypasses the HTTP cache, never a
   // service worker's Cache Storage). The ?v= makes a dict change a
   // new cache key in every layer, exactly like DATA_V/LINKS_V.
-  var I18N_V = 4;
+  var I18N_V = 5;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -66,6 +68,8 @@
     session: null, // Auth.js session user, or null when signed out
     authAvailable: null, // null = unknown, true = /api/auth up, false = not configured
     links: null, // payment-links.json: shop prices + Stripe Payment Link URLs
+    linksFailed: false, // payment-links.json failed to load: prices are
+    // unknown, so Checkout must hide (never "Checkout — S$0")
     siteSettings: null, // GET /api/settings: shopClosed, announcement, hiddenItems
     admin: null, // admin session user ({ username }) or null
     adminSetupNeeded: false,
@@ -124,11 +128,13 @@
   }
   // UI-only: the sticker art, the columns and the set/sticker
   // titles stay Chinese. The admin (#/kangle) stays English-only,
-  // and so do the transactional/legal strings (the refund-policy
-  // line, the GST line, the invoice copy). The content filter
-  // (state.lang) is untouched — an English UI does NOT narrow the
-  // catalogue; the reader chooses that with the All / 中文 / EN
-  // filter.
+  // and so do the transactional/legal strings (the GST line, the
+  // invoice copy) — except the refund-policy line, which moved
+  // into the dicts in Round 1 (cart.refund) so the drawer and the
+  // download page can show it in the reader's language. The
+  // content filter (state.lang) is untouched — an English UI does
+  // NOT narrow the catalogue; the reader chooses that with the
+  // All / 中文 / EN filter.
   var dicts = { en: null, zh: null };
   function t(key) {
     if (dicts[state.uiLang] && dicts[state.uiLang][key] != null) return dicts[state.uiLang][key];
@@ -144,6 +150,15 @@
     return (dicts[state.uiLang] && dicts[state.uiLang][key] != null) ||
       (dicts.en && dicts.en[key] != null);
   }
+  // True when at least one dictionary loaded. The dynamic renders
+  // (chips, grid count, pack card, buy buttons, steppers) write t()
+  // strings, and t() returns the key itself when no dict is loaded —
+  // so they check this first and skip the t() write, exactly as
+  // applyLang() early-returns when both dicts are null. Offline on
+  // first visit the dict fetch fails and stays failed; without the
+  // guard those renders would write literal keys (filter.all,
+  // grid.count.other, cart.addToCart) into the page.
+  function dictsReady() { return !!(dicts.en || dicts.zh); }
   function applyLang(lang) {
     // Both dictionaries failed to load (offline on first visit):
     // leave the page in its static English instead of writing
@@ -171,6 +186,10 @@
     document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
       var k = el.getAttribute('data-i18n-placeholder');
       if (hasKey(k)) el.setAttribute('placeholder', t(k));
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n-title');
+      if (hasKey(k)) el.setAttribute('title', t(k));
     });
     document.querySelectorAll('[data-i18n-content]').forEach(function (el) {
       var k = el.getAttribute('data-i18n-content');
@@ -205,29 +224,64 @@
     // in the nav's own panel already updated the nav first; this
     // call is then a harmless repeat.
     if (window.GobbleNav) window.GobbleNav.setLang(lang);
-    applyLang(lang);
+    // Boot fetches only the resolved language's dict (see
+    // loadDicts), so the other language's dict may not be loaded
+    // yet: fetch it first, then apply. Until it arrives the page
+    // keeps the old language — applyLang() must not run with the
+    // dict missing, or its hasKey() guards would leave the page
+    // half in the old language and half in static English.
+    if (dicts[lang]) { applyLang(lang); return; }
+    loadDict(lang).then(function () { applyLang(lang); });
+  }
+  // Fetch one language's dict. Versioned like data/index.json
+  // (DATA_V): without the ?v= the service worker serves the
+  // previous deploy's dicts on the first load after a dict change
+  // (see I18N_V).
+  function loadDict(lang) {
+    return fetch('data/i18n/' + lang + '.json?v=' + I18N_V, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { dicts[lang] = d; })
+      .catch(function () { /* stay in static English for this language */ });
   }
   function loadDicts() {
-    return Promise.all(['en', 'zh'].map(function (lang) {
-      // Versioned like data/index.json (DATA_V): without the ?v= the
-      // service worker serves the previous deploy's dicts on the
-      // first load after a dict change (see I18N_V).
-      return fetch('data/i18n/' + lang + '.json?v=' + I18N_V, { cache: 'no-store' })
-        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function (d) { dicts[lang] = d; })
-        .catch(function () { /* stay in static English for this language */ });
-    }));
+    // Boot fetches only the resolved UI language's dict: the old
+    // dual en+zh fetch doubled the i18n cost on every cold load
+    // and gated first paint on both dicts. The other dict is
+    // lazy-loaded by setLang() if the reader ever switches.
+    return loadDict(resolveLang());
   }
   // The promise for the dicts on this load, set by init(). First
   // paint must not show raw i18n keys: t() returns the key itself
   // while the dicts are still in flight, so the boot-time renders
   // that write t() strings (chips, grid count, pack card, buy
-  // buttons, cart steppers) wait for it via afterDicts(). loadDicts()
-  // always resolves — a failed fetch is swallowed above — so waiting
-  // can never hang the page; offline, the renders run with the
-  // dicts unloaded exactly as they do today.
+  // buttons, cart steppers) wait for it via afterDicts() — except
+  // renderGrid(), whose cards carry almost no t() strings and
+  // render before the dicts resolve (see applyData); its t()
+  // writes (count, feed end line) are guarded by dictsReady().
+  // loadDicts() always resolves — a failed fetch is swallowed
+  // above — so waiting can never hang the page; offline, the
+  // renders run with the dicts unloaded and dictsReady() keeps
+  // them from writing raw keys.
   var dictsP = null;
   function afterDicts(fn) { if (dictsP) dictsP.then(fn); else fn(); }
+
+  /* ---------- toast ---------- */
+  // One transient message, bottom-centre, for actions whose result
+  // is otherwise invisible (adding to the cart, saving a draft).
+  // Tapping it runs onTap when one is given (the add-to-cart toast
+  // opens the drawer); otherwise it just fades. The element lives
+  // in index.html (#toast, role=status).
+  var toastTimer = null;
+  function showToast(msg, onTap) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.toggle('toast-action', typeof onTap === 'function');
+    el.onclick = onTap || null;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; el.onclick = null; }, 3000);
+  }
   // Re-render the dynamic text after a language switch, without
   // re-fetching what is already on the page where that is cheap:
   // the home grid rebuilds from state, the reader re-opens in place
@@ -265,6 +319,10 @@
       }
     }
     if ($('cartDrawer').classList.contains('open')) renderCart();
+    // The column modal stays open across a language switch (its own
+    // EN/中文 control calls setLang): re-label its chrome in place,
+    // keeping the reader's scroll position in the modal body.
+    if (!$('columnModal').hidden) rerenderColumnModal();
     if (!bookmarksEl.hidden) renderBookmarks();
     if (!collectionsEl.hidden) renderCollections();
     if (!galleryEl.hidden) renderGallery();
@@ -294,7 +352,7 @@
   }
 
   function loadConfig() {
-    fetchJson('data/config.json').then(function (cfg) {
+    fetchJson('data/config.json?v=' + DATA_V).then(function (cfg) {
       if (!cfg || !cfg.gaMeasurementId) return;
       state.gaId = cfg.gaMeasurementId;
       window.dataLayer = window.dataLayer || [];
@@ -457,14 +515,19 @@
     // The hub's branded sign-in page handles its CSRF token itself,
     // so no cross-origin CSRF fetch is needed here — a plain link
     // with callbackUrl brings the user straight back, already
-    // signed in, to the page they came from. (A form POST to the
-    // hub would need the hub's CSRF token, which cannot be fetched
-    // cross-origin, and a link straight to
-    // /api/auth/signin/google is not a sign-in in Auth.js — a GET
-    // with a providerId throws UnknownAction, surfaced as a
-    // Configuration error page.)
+    // signed in, to the page they came from. A save/like tap that
+    // bounced here carries that page as ?returnTo= (see
+    // loginUrlWithReturn); a plain #/login falls back to this
+    // page itself. The value is same-origin only — a crafted hash
+    // must never turn the callback into an open redirect.
+    var returnTo = null;
+    try {
+      var rq = new URLSearchParams((location.hash.split('?')[1] || ''));
+      var rt = rq.get('returnTo');
+      if (rt && rt.indexOf(location.origin) === 0) returnTo = rt;
+    } catch (e) {}
     var hubSignin = 'https://gobblemon.com/signin?callbackUrl=' +
-      encodeURIComponent(location.href);
+      encodeURIComponent(returnTo || location.href);
     body.innerHTML = '<p>' + t('login.intro') + '</p>' +
       '<p><a class="btn" href="' + hubSignin + '">' + t('login.google') + '</a></p>' +
       '<p class="meta">' + t('login.googleNote') + '</p>';
@@ -572,6 +635,11 @@
   function renderLike(count, liked, localOnly) {
     var btn = $('likeBtn'), countEl = $('likeCount'), note = $('likeNote');
     if (!btn) return;
+    // Signed out: localStorage residue from an earlier session must
+    // never render as "Liked" — the un-liked label is the truth
+    // until a session says otherwise (same guard in
+    // renderBookmarkBtn / renderStickerBookmark / renderStickerLike).
+    liked = liked && !!state.session;
     state.likeCount = count;
     btn.innerHTML = '<i class="fi fi-br-heart"></i> ' + (liked ? t('reader.liked') : t('reader.like'));
     btn.setAttribute('aria-pressed', String(liked));
@@ -596,10 +664,29 @@
       });
   }
 
+  /* ---------- sign-in bounce ---------- */
+  // A signed-out tap on a save/like control must not silently drop
+  // the reader on #/login: the #/login view builds its hub SSO link
+  // from location.href, so a bare '#/login' would bounce the reader
+  // back to the sign-in page after signing in. Carry this page as
+  // returnTo instead (renderLogin reads it, same-origin only).
+  function loginUrlWithReturn() {
+    return '#/login?returnTo=' + encodeURIComponent(location.href);
+  }
+  // Say so first, then go: the redirect alone gives no feedback
+  // about why the reader is leaving the set.
+  function requireSignIn(msgEl, msgKey) {
+    if (msgEl && msgKey) {
+      msgEl.textContent = t(msgKey);
+      setTimeout(function () { msgEl.textContent = ''; }, 2500);
+    }
+    setTimeout(function () { location.hash = loginUrlWithReturn(); }, 900);
+  }
+
   function toggleLike() {
     var slug = state.currentSlug;
     if (!slug) return;
-    if (!state.session) { location.hash = '#/login'; return; }
+    if (!state.session) { requireSignIn($('likeNote'), 'saved.signInToLike'); return; }
     var likedMap = lsGet(LS_LIKED_KEY);
     var liked = !likedMap[slug];
     // Optimistic: show the new state right away, so the tap feels instant;
@@ -613,7 +700,7 @@
     if (state.engageReady === false) return;
     fetch('/api/stickers/' + encodeURIComponent(slug) + '/like', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
-        if (r.status === 401) { location.hash = '#/login'; throw new Error('signed out'); }
+        if (r.status === 401) { location.hash = loginUrlWithReturn(); throw new Error('signed out'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
@@ -677,6 +764,7 @@
         list.innerHTML = comments.length ? comments.map(function (c) { return commentHtml(c); }).join('') :
           '<p class="empty"><img class="empty-icon" src="icons/chat.png" alt="" width="512" height="512">' + t('comments.empty') + '</p>';
         if (msg) msg.textContent = '';
+        setCommentsEnabled(true);
       })
       .catch(function () {
         state.engageReady = false;
@@ -684,7 +772,21 @@
         if (msg) {
           msg.textContent = t('comments.setup');
         }
+        // Comments are not live: the textbox + Post button stay
+        // disabled so the page never offers what doesn't work.
+        setCommentsEnabled(false);
       });
+  }
+
+  /* Enable/disable the comment form. Disabled until loadComments
+   * confirms the endpoint is up (and in the static HTML), so a
+   * failed load never leaves a live Post button under the
+   * "still being set up" note. */
+  function setCommentsEnabled(on) {
+    var ta = $('commentText');
+    if (ta) ta.disabled = !on;
+    var btn = document.querySelector('#commentForm button[type="submit"]');
+    if (btn) btn.disabled = !on;
   }
 
   function setReplyTo(threadId, name) {
@@ -817,6 +919,11 @@
   /* ---------- bookmarks ---------- */
 
   function renderBookmarkBtn(bookmarked) {
+    // Signed out: localStorage residue from an earlier session must
+    // never render as "Saved" — the un-saved label is the truth
+    // until a session says otherwise (same guard in renderLike /
+    // renderStickerBookmark / renderStickerLike).
+    bookmarked = bookmarked && !!state.session;
     var btn = $('bookmarkBtn');
     if (btn) {
       btn.innerHTML = '<i class="fi fi-br-bookmark"></i> ' + (bookmarked ? t('reader.bookmarked') : t('reader.bookmark'));
@@ -844,7 +951,7 @@
   function toggleBookmark() {
     var slug = state.currentSlug;
     if (!slug) return;
-    if (!state.session) { location.hash = '#/login'; return; }
+    if (!state.session) { requireSignIn($('shareMsg'), 'saved.signInToSave'); return; }
     var btn = $('bookmarkBtn');
     var bookmarked = btn && btn.getAttribute('data-bookmarked') === 'true';
     var method = bookmarked ? 'DELETE' : 'POST';
@@ -865,7 +972,7 @@
     updateSavedBadges();
     fetch(url, options)
       .then(function (r) {
-        if (r.status === 401) { location.hash = '#/login'; throw new Error('signed out'); }
+        if (r.status === 401) { location.hash = loginUrlWithReturn(); throw new Error('signed out'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
@@ -988,7 +1095,7 @@
     var sortHtml = '<div class="sort-row" role="group" aria-label="' + t('saved.sortBookmarksAria') + '">' +
       Object.keys(labels).map(function (s) {
         return '<button type="button" data-sort="' + s + '"' +
-          (state.bookmarksSort === s ? ' class="active"' : '') + '>' + labels[s] + '</button>';
+          (state.bookmarksSort === s ? ' class="active"' : '') + ' aria-pressed="' + (state.bookmarksSort === s) + '">' + labels[s] + '</button>';
       }).join('') + '</div>';
     // Bookmarks = whole sets only; collected stickers live in Collections.
     var cards = (items || []).filter(function (b) { return !isStickerBookmark(b); }).map(bookmarkCardHtml).join('');
@@ -1028,7 +1135,7 @@
     var sortHtml = '<div class="sort-row" role="group" aria-label="' + t('saved.sortCollectionAria') + '">' +
       Object.keys(labels).map(function (s) {
         return '<button type="button" data-sort="' + s + '"' +
-          (state.bookmarksSort === s ? ' class="active"' : '') + '>' + labels[s] + '</button>';
+          (state.bookmarksSort === s ? ' class="active"' : '') + ' aria-pressed="' + (state.bookmarksSort === s) + '">' + labels[s] + '</button>';
       }).join('') + '</div>';
     var cards = (items || []).filter(isStickerBookmark).map(bookmarkCardHtml).join('');
     body.innerHTML = sortHtml +
@@ -1349,12 +1456,18 @@
   function applyData(index, series) {
     state.sets = index.sets || [];
     state.series = (series && series.batches) || [];
-    // Hold the first render until the dicts arrive (see afterDicts):
-    // renderChips writes t('filter.all'), renderGrid writes
-    // t('grid.count.other'), and route() can open the reader, whose
-    // steppers write t('cart.addToCart') — all four flashed as raw
-    // keys on cold load before the dicts arrived.
-    afterDicts(function () { renderChips(); renderTopics(); route(); });
+    // Cards first: cardHtml carries almost no t() strings (only
+    // the alt suffix, guarded by dictsReady), so the feed can
+    // paint before the dicts resolve instead of waiting behind
+    // them. Chips and the count still wait — they are t() strings
+    // — and the second renderGrid() fills the count in.
+    renderGrid();
+    // Hold the rest of the first render until the dicts arrive
+    // (see afterDicts): renderChips writes t('filter.all') and
+    // route() can open the reader, whose steppers write
+    // t('cart.addToCart') — both flashed as raw keys on cold load
+    // before the dicts arrived.
+    afterDicts(function () { renderChips(); renderTopics(); renderGrid(); route(); });
   }
 
   function init() {
@@ -1365,7 +1478,7 @@
     dictsP.then(function () { applyLang(resolveLang()); });
     var cached = loadCached();
     var indexP = fetchJson('data/index.json?v=' + DATA_V);
-    var seriesP = fetchJson('data/series.json');
+    var seriesP = fetchJson('data/series.json?v=' + DATA_V);
 
     if (cached) {
       seriesP.then(function (series) { applyData(cached, series); })
@@ -1379,7 +1492,9 @@
       }
     }).catch(function (err) {
       if (!cached) {
-        afterDicts(function () { $('grid').innerHTML = '<p class="empty">' + t('grid.loadError') + '</p>'; });
+        // Static English fallback when no dict loaded (offline
+        // first visit): t('grid.loadError') would be the raw key.
+        afterDicts(function () { $('grid').innerHTML = '<p class="empty">' + (dictsReady() ? t('grid.loadError') : 'Could not load the sticker sets list. Check your connection and reload.') + '</p>'; });
         console.error(err);
       }
     });
@@ -1413,7 +1528,10 @@
 
   function seriesTitle(id) {
     var b = state.series.find(function (s) { return String(s.id) === String(id); });
-    return b ? b.title : t('grid.seriesFallback').replace('{id}', id);
+    // No dict loaded yet (offline first visit, or cards rendering
+    // before the dicts resolve): plain text, never the raw key.
+    if (!b) return dictsReady() ? t('grid.seriesFallback').replace('{id}', id) : 'Series ' + id;
+    return b.title;
   }
 
   /* ---------- home grid ---------- */
@@ -1425,12 +1543,20 @@
     return s.scene ? s.title + '. ' + s.scene : s.title;
   }
 
-  function cardHtml(c) {
+  function cardHtml(c, i) {
     var tags = (c.tags || []).map(function (tg) { return '#' + esc(tg); }).join(' ');
+    // Set price, from the payment links (state.links.sets, keyed by
+    // slug; amount is cents — S$15 a set). No links loaded yet:
+    // omit the price rather than showing a stale or guessed one;
+    // loadLinks() re-renders the grid once they arrive.
+    var entry = state.links && state.links.sets ? state.links.sets[c.slug] : null;
+    var price = entry ? ' · ' + priceLabel(entry.amount) : '';
     return '<a class="card" href="#/set/' + c.slug + '">' +
-      '<img src="' + c.thumb + '" alt="' + esc(c.title + t('card.altSuffix')) + '" loading="lazy" decoding="async" style="aspect-ratio:' + c.ratio + '">' +
+      '<img src="' + c.thumb + '" alt="' + esc(c.title + (dictsReady() ? t('card.altSuffix') : '')) + '" loading="lazy" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : '') + ' style="aspect-ratio:' + c.ratio + '">' +
       '<div class="card-body"><h2>' + esc(c.title) + '</h2>' +
-      '<p class="card-meta">' + esc(seriesTitle(c.batch)) + ' · ' + c.date + '</p>' +
+      // Card meta, colour-coded like the reader meta (renderSetMeta):
+      // series in red at weight 700, date in ink-soft, price last.
+      '<p class="card-meta"><span class="meta-series">' + esc(seriesTitle(c.batch)) + '</span><span class="meta-sep"> · </span><span class="meta-date">' + esc(c.date) + '</span>' + price + '</p>' +
       (tags ? '<p class="card-tags">' + tags + '</p>' : '') + '</div>' +
       '<span class="card-arrow" aria-hidden="true">›</span></a>';
   }
@@ -1461,6 +1587,7 @@
   var HAS_IO = typeof window !== 'undefined' && 'IntersectionObserver' in window;
   var feedLoading = false; // a page append is in flight; blocks duplicates
   var feedObserver = null;
+  var countTimer = null; // debounce for the #count live region (see renderGrid)
   // How long the loading indicator stays up before the (local, near
   // instant) append lands: long enough for the spinner to actually
   // paint, short enough to feel instant.
@@ -1469,18 +1596,23 @@
   // Loading indicator / end-of-list line / sentinel visibility for
   // the current filtered list. Called from renderGrid() after every
   // reset and from loadNextPage() after every append. The status
-  // lives in #feedStatus (aria-live="polite"), and #grid itself
-  // keeps its aria-live, so appended cards are announced too.
+  // lives in #feedStatus (aria-live="polite"); #grid itself carries
+  // no live region — it re-renders per keystroke, which flooded
+  // screen readers — and the count is announced from #count
+  // (aria-live="polite", debounced in renderGrid below).
   function updateFeedState(list) {
     var loadingEl = $('feedLoading'), endEl = $('feedEnd'), sentinel = $('feedSentinel');
     var allShown = list.length > 0 && state.shown >= list.length;
     if (loadingEl) {
       loadingEl.hidden = !feedLoading;
-      if (feedLoading) $('feedLoadingText').textContent = t('grid.loading');
+      if (feedLoading && dictsReady()) $('feedLoadingText').textContent = t('grid.loading');
     }
     if (endEl) {
-      endEl.hidden = !allShown;
-      if (allShown) endEl.textContent = t('grid.end').replace('{n}', list.length);
+      // The end line is a t() string: keep it hidden until a dict
+      // is loaded rather than writing the raw key. renderGrid()
+      // re-runs once the dicts arrive and shows it then.
+      endEl.hidden = !allShown || !dictsReady();
+      if (allShown && dictsReady()) endEl.textContent = list.length === 1 ? t('grid.end.one') : t('grid.end.other').replace('{n}', list.length);
     }
     if (sentinel) sentinel.hidden = list.length === 0 || allShown;
   }
@@ -1500,7 +1632,10 @@
       var fresh = filtered();
       var next = fresh.slice(state.shown, state.shown + PAGE_SIZE);
       if (next.length) {
-        $('grid').insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+        // Index from the top of the feed, so only the very first
+        // card ever carries fetchpriority="high" (see cardHtml).
+        var base = state.shown;
+        $('grid').insertAdjacentHTML('beforeend', next.map(function (c, i) { return cardHtml(c, base + i); }).join(''));
         state.shown += next.length;
       }
       feedLoading = false;
@@ -1512,22 +1647,38 @@
     var list = filtered();
     if (!HAS_IO) state.shown = list.length; // no observer: show everything
     var shown = list.slice(0, state.shown);
-    $('grid').innerHTML = shown.map(cardHtml).join('');
+    $('grid').innerHTML = shown.map(function (c, i) { return cardHtml(c, i); }).join('');
     $('empty').hidden = list.length !== 0;
-    $('count').textContent = list.length === 0 ? '' :
+    // The count is a t() string: leave it blank until a dict is
+    // loaded rather than writing the raw key. The afterDicts
+    // re-render in applyData fills it in once the dicts arrive.
+    // Debounced: typing re-renders the grid per keystroke, and the
+    // count is a live region — writing it on every keystroke would
+    // flood screen readers with intermediate counts ("5 sets",
+    // "3 sets", …). The text waits 400ms after the last render, so
+    // only the settled count is announced (and shown).
+    var countText = !dictsReady() ? '' : list.length === 0 ? '' :
       (list.length === 1 ? t('grid.count.one') : t('grid.count.other').replace('{n}', list.length)) +
       (state.batch !== 'all' ? ' · ' + seriesTitle(state.batch) : '') +
       (state.topic ? ' · #' + state.topic : '');
+    if (countTimer) clearTimeout(countTimer);
+    countTimer = setTimeout(function () { $('count').textContent = countText; }, 400);
     feedLoading = false; // a reset cancels any in-flight append
     updateFeedState(list);
+    // The pack card lives above the end line and must hide when the
+    // filtered list is empty — a reset is the moment the filter
+    // changes, so keep its visibility in step here.
+    renderPackCard();
     updateFilterFab();
   }
 
   function renderChips() {
-    var html = '<button data-batch="all"' + (state.batch === 'all' ? ' class="active"' : '') + '>' + t('filter.all') + '</button>';
+    // "All" is the static English fallback when no dict is loaded
+    // yet — the series buttons below need no dict at all.
+    var html = '<button data-batch="all"' + (state.batch === 'all' ? ' class="active"' : '') + ' aria-pressed="' + (state.batch === 'all') + '">' + (dictsReady() ? t('filter.all') : 'All') + '</button>';
     state.series.forEach(function (b) {
       html += '<button data-batch="' + b.id + '"' +
-        (String(state.batch) === String(b.id) ? ' class="active"' : '') + '>' +
+        (String(state.batch) === String(b.id) ? ' class="active"' : '') + ' aria-pressed="' + (String(state.batch) === String(b.id)) + '">' +
         esc(b.title) + '</button>';
     });
     $('chips').innerHTML = html;
@@ -1541,9 +1692,73 @@
     var tags = Object.keys(counts).filter(function (t) { return counts[t] >= 1; }).sort();
     var html = tags.map(function (t) {
       return '<button data-topic="' + esc(t) + '"' +
-        (state.topic === t ? ' class="active"' : '') + '>#' + esc(t) + ' (' + counts[t] + ')</button>';
+        (state.topic === t ? ' class="active"' : '') + ' aria-pressed="' + (state.topic === t) + '">#' + esc(t) + ' (' + counts[t] + ')</button>';
     }).join('');
     $('topics').innerHTML = html;
+  }
+
+  /* ---------- focus management: trap + return focus ---------- */
+  // One open overlay at a time is the norm (a lightbox can sit over
+  // the cart drawer); each records the element that had focus when
+  // it opened, and gives focus back on close — but only when that
+  // element is still visible. A route change may have hidden its
+  // view meanwhile, and a confirmed removal may have deleted it,
+  // so the restore is always guarded by focusIfVisible().
+  var focusReturn = {}; // overlay key -> element that had focus on open
+  function recordFocus(key) {
+    focusReturn[key] = document.activeElement;
+  }
+  function focusIfVisible(el) {
+    if (!el || !document.contains(el) || el.disabled) return false;
+    // getClientRects is empty under a display:none ancestor (a
+    // hidden view, a hidden modal). offsetParent is not reliable
+    // here: it is null for fixed-position elements too.
+    if (!el.getClientRects || !el.getClientRects().length) return false;
+    el.focus();
+    return document.activeElement === el;
+  }
+  function restoreFocus(key) {
+    var el = focusReturn[key];
+    focusReturn[key] = null;
+    return el ? focusIfVisible(el) : false;
+  }
+  // Scroll lock is shared by every modal + the drawer: removing it
+  // must wait until NONE of them is still open. Closing a modal
+  // over an open drawer (or the drawer under a lightbox) used to
+  // leave the background scrollable under the open layer.
+  function anyOverlayOpen() {
+    return !$('columnModal').hidden || !$('stickerModal').hidden ||
+      !$('imageModal').hidden || !$('removeModal').hidden ||
+      $('cartDrawer').classList.contains('open');
+  }
+  function updateModalLock() {
+    document.body.classList.toggle('modal-open', anyOverlayOpen());
+  }
+  // Focusable children of an open overlay, in DOM order, for the
+  // Tab trap below. [tabindex="-1"] and disabled controls are
+  // skipped; hidden subtrees (display:none) have no rects.
+  var FOCUSABLE_SEL = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function focusableIn(root) {
+    if (!root) return [];
+    var out = [];
+    var els = root.querySelectorAll(FOCUSABLE_SEL);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.getClientRects && el.getClientRects().length) out.push(el);
+    }
+    return out;
+  }
+  // The topmost open overlay, in the same order as the Escape
+  // handler (column > sticker > image > remove > drawer > filter
+  // sheet), so Tab and Escape agree about which layer is on top.
+  function topOverlay() {
+    if (!$('columnModal').hidden) return $('columnModal');
+    if (!$('stickerModal').hidden) return $('stickerModal');
+    if (!$('imageModal').hidden) return $('imageModal');
+    if (!$('removeModal').hidden) return $('removeModal');
+    if ($('cartDrawer').classList.contains('open')) return $('cartDrawer');
+    if (filterSheetOpen()) return $('filterSheet');
+    return null;
   }
 
   /* ---------- filter sheet (mobile) ---------- */
@@ -1589,17 +1804,24 @@
      * desktop the wrapper is display:contents, and a permanently
      * exposed dialog role would be a screen-reader wart. */
     sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
     $('filterSheetBackdrop').hidden = false;
     $('filterFab').setAttribute('aria-expanded', 'true');
     document.body.classList.add('filter-open');
     // No autofocus on #search: opening the sheet must not pop the
-    // keyboard up uninvited on a phone.
+    // keyboard up uninvited on a phone. Focus the close button
+    // instead — Tab reaches the sheet because focus is moved into
+    // it on open, even though the sheet sits before the FAB in the
+    // DOM, and the Tab trap (see the keydown handler) keeps Tab
+    // cycling inside it while it is open.
+    $('filterSheetClose').focus();
   }
   function closeFilterSheet(returnFocus) {
     var sheet = $('filterSheet');
     if (!sheet || !filterSheetOpen()) return;
     sheet.classList.remove('open');
     sheet.removeAttribute('role');
+    sheet.removeAttribute('aria-modal');
     $('filterSheetBackdrop').hidden = true;
     $('filterFab').setAttribute('aria-expanded', 'false');
     document.body.classList.remove('filter-open');
@@ -1628,18 +1850,41 @@
       '<span class="sticker-zh">' + esc(s.zh) + '</span></figcaption></figure>';
   }
 
-  function openSet(slug) {
+  // Set meta, colour-coded like the comics detail renderer
+  // (renderComicMeta): series name in red, date in ink-soft,
+  // separated by a middot. Built from spans with textContent per
+  // span, never innerHTML, so series names and dates stay escaped.
+  // No QA score: the score is a publish gate, not something
+  // readers need to see.
+  function renderSetMeta(c) {
+    var meta = $('setMeta');
+    meta.textContent = '';
+    var series = document.createElement('span');
+    series.className = 'meta-series';
+    series.textContent = seriesTitle(c.batch);
+    var sep = document.createElement('span');
+    sep.className = 'meta-sep';
+    sep.textContent = ' · ';
+    var date = document.createElement('span');
+    date.className = 'meta-date';
+    date.textContent = c.date;
+    meta.appendChild(series);
+    meta.appendChild(sep);
+    meta.appendChild(date);
+  }
+
+  function openSet(slug, moveFocus) {
     setMagnifyMode(false); // a new sheet starts with the lens off
     var c = findSet(slug);
     if (!c) {
       readerEl.innerHTML = '<p class="empty">' + t('grid.notFound') + ' <a href="#/">' + t('grid.notFoundBack') + '</a>.</p>';
-      showView('reader');
+      showView('reader', moveFocus);
       return;
     }
     // Restore the reader markup if it was replaced by the not-found message.
     if (!$('setTitle')) location.hash = '#/';
     $('setTitle').textContent = c.title;
-    $('setMeta').textContent = seriesTitle(c.batch) + ' · ' + c.date + ' · QA ' + c.qa + '/10';
+    renderSetMeta(c);
     $('crumbBatch').textContent = ' / ' + seriesTitle(c.batch);
     var img = $('setImg');
     img.src = c.image;
@@ -1659,7 +1904,6 @@
     }
     $('behindAngle').textContent = c.angle || '';
     $('behindFacts').textContent = c.tags.length ? t('reader.behindTopics') + c.tags.join(', ') : '';
-    $('behindQa').textContent = t('reader.behindQa').replace('{qa}', c.qa);
 
     var batchList = state.sets.filter(function (x) { return x.batch === c.batch; });
     var i = batchList.findIndex(function (x) { return x.slug === slug; });
@@ -1672,7 +1916,7 @@
 
     var strip = batchList.filter(function (x) { return x.slug !== slug; });
     $('seriesStrip').innerHTML = strip.map(cardHtml).join('');
-    showView('reader');
+    showView('reader', moveFocus);
     window.scrollTo(0, 0);
 
     state.currentSlug = slug;
@@ -1686,7 +1930,7 @@
 
   /* ---------- routing ---------- */
 
-  function showView(name) {
+  function showView(name, moveFocus) {
     homeEl.hidden = name !== 'home';
     readerEl.hidden = name !== 'reader';
     aboutEl.hidden = name !== 'about';
@@ -1697,6 +1941,21 @@
     galleryEl.hidden = name !== 'gallery';
     downloadEl.hidden = name !== 'download';
     adminEl.hidden = name !== 'admin';
+    // Route change: move keyboard focus to the new view, so it
+    // does not stay in the header after a skip or a route link —
+    // the view's heading if it has one, else the <main> itself
+    // (every <main> carries tabindex="-1"). A route change is the
+    // only caller that passes moveFocus: re-renders (a language
+    // switch re-opens the set in place via renderDynamicText)
+    // pass no flag and leave focus where it is.
+    if (moveFocus) {
+      var viewEl = { home: homeEl, reader: readerEl, about: aboutEl, login: loginEl, profile: profileEl, bookmarks: bookmarksEl, collections: collectionsEl, gallery: galleryEl, download: downloadEl, admin: adminEl }[name];
+      if (viewEl) {
+        var h = viewEl.querySelector('h1');
+        if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
+        else viewEl.focus();
+      }
+    }
     // Active nav state — exactly one item, on every route. The
     // shared nav owns the header; the router tells it which item
     // is active. Sutekka is the home view (reader / batch / topic /
@@ -1715,38 +1974,47 @@
   function route() { routeInner(); trackPageView(); }
 
   function routeInner() {
+    // A route change closes every open modal: a dialog opened on one
+    // route must never survive onto the next (seen: Collect →
+    // #/login left the sticker dialog open over the sign-in page).
+    // The cart drawer closes too — the #/cart branch below re-opens
+    // it when the new route is the cart. The hash is captured
+    // BEFORE closing: closeStickerModal() rewrites a deep-link hash
+    // (#/set/<slug>/sticker/<n> → #/set/<slug>), and the route
+    // below must still see the sticker part.
     var hash = location.hash || '#/';
+    closeAllModals();
     // The download page carries its lookup in the hash query:
     // #/download?session_id=cs_... — split it off before routing.
     var hashParts = hash.split('?');
     var query = new URLSearchParams(hashParts[1] || '');
     var parts = hashParts[0].replace(/^#\//, '').split('/');
-    if (parts[0] === 'download') { renderDownload(query); showView('download'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'cart') { showView('home'); openCartDrawer(true); return; }
-    if (parts[0] === 'kangle') { renderAdmin(parts.slice(1)); showView('admin'); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'download') { renderDownload(query); showView('download', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'cart') { showView('home', true); openCartDrawer(true); return; }
+    if (parts[0] === 'kangle') { renderAdmin(parts.slice(1)); showView('admin', true); window.scrollTo(0, 0); return; }
     if (parts[0] === 'set' && parts[1]) {
-      openSet(parts[1]);
+      openSet(parts[1], true);
       // Deep link to one sticker: #/set/<slug>/sticker/<n> opens the set
       // with that sticker's modal already open (shared links use it).
       if (parts[2] === 'sticker' && parts[3]) openStickerModal(parts[3]);
       return;
     }
-    if (parts[0] === 'about') { showView('about'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'login') { renderLogin(); showView('login'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'profile') { renderProfile(); showView('profile'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'bookmarks') { renderBookmarks(); showView('bookmarks'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'collections') { renderCollections(); showView('collections'); window.scrollTo(0, 0); return; }
-    if (parts[0] === 'gallery') { renderGallery(); showView('gallery'); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'about') { showView('about', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'login') { renderLogin(); showView('login', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'profile') { renderProfile(); showView('profile', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'bookmarks') { renderBookmarks(); showView('bookmarks', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'collections') { renderCollections(); showView('collections', true); window.scrollTo(0, 0); return; }
+    if (parts[0] === 'gallery') { renderGallery(); showView('gallery', true); window.scrollTo(0, 0); return; }
     if (parts[0] === 'batch' && parts[1]) {
       state.batch = parts[1]; state.topic = null; state.shown = PAGE_SIZE;
-      renderChips(); renderTopics(); renderGrid(); showView('home'); return;
+      renderChips(); renderTopics(); renderGrid(); showView('home', true); return;
     }
     if (parts[0] === 'topic' && parts[1]) {
       state.topic = decodeURIComponent(parts[1]); state.batch = 'all'; state.shown = PAGE_SIZE;
-      renderChips(); renderTopics(); renderGrid(); showView('home'); return;
+      renderChips(); renderTopics(); renderGrid(); showView('home', true); return;
     }
     state.batch = 'all'; state.topic = null;
-    renderChips(); renderTopics(); renderGrid(); showView('home');
+    renderChips(); renderTopics(); renderGrid(); showView('home', true);
   }
 
   /* ---------- shop ---------- */
@@ -1757,25 +2025,36 @@
    * itself is Stripe-hosted — this page never sees card details. */
 
   function priceLabel(cents) {
-    return 'S$' + (cents / 100);
+    return 'S$' + (cents / 100).toFixed(2);
   }
 
   function loadLinks() {
     fetchJson('data/payment-links.json?v=' + LINKS_V).then(function (d) {
       state.links = d;
+      state.linksFailed = false;
       // The pack text (t('pack.text')) and the cart steppers
       // (t('cart.addToCart')) flashed as raw keys when the links
       // beat the dicts on cold load — hold them until the dicts
       // arrive; applyLang() re-renders them on arrival anyway.
       afterDicts(function () {
+        // The cards carry prices from these links: re-render the
+        // grid once they arrive, so the first paint is not the
+        // only render and prices are not missing until the next
+        // filter / language change.
+        renderGrid();
         renderPackCard();
         renderBuyButtons();
         renderCartButtons();
         if (state.currentSticker) renderStickerBuyBtn();
+        if ($('cartDrawer').classList.contains('open')) renderCart();
       });
     }).catch(function () {
       /* Shop links unavailable — the Buy buttons stay hidden and
-       * the rest of the site still works. */
+       * the rest of the site still works. The cart drawer shows
+       * an error state instead of a "Checkout — S$0" (see
+       * renderCart): prices are unknown, so nothing is buyable. */
+      state.linksFailed = true;
+      if ($('cartDrawer').classList.contains('open')) renderCart();
     });
   }
 
@@ -1839,6 +2118,10 @@
   function renderBuyButtons() {
     var btn = $('buySetBtn');
     if (!btn) return;
+    // No dict loaded: leave the button hidden rather than writing
+    // the raw reader.buySet key into it. loadLinks/loadSettings
+    // re-render once the dicts arrive (see afterDicts there).
+    if (!dictsReady()) { btn.hidden = true; return; }
     var entry = state.links && state.currentSlug ? state.links.sets[state.currentSlug] : null;
     if (!entry || shopClosed() || itemHidden(state.currentSlug) || buyButtonsHidden()) { btn.hidden = true; return; }
     btn.hidden = false;
@@ -1849,6 +2132,7 @@
     var btn = $('stickerBuyBtn');
     var s = state.currentSticker;
     if (!btn || !s) return;
+    if (!dictsReady()) { btn.hidden = true; return; }
     var entry = state.links ? state.links.singles[s.id] : null;
     if (!entry || shopClosed() || itemHidden(s.id) || buyButtonsHidden()) { btn.hidden = true; return; }
     btn.hidden = false;
@@ -1877,7 +2161,17 @@
   function renderPackCard() {
     var card = $('packCard');
     if (!card || !state.links || !state.links.pack) return;
+    // No dict loaded: the pack text and button are t() strings,
+    // so keep the card hidden rather than writing raw keys into
+    // it. It re-renders once the dicts arrive (see afterDicts in
+    // loadLinks/loadSettings and renderDynamicText).
+    if (!dictsReady()) return;
     if (shopClosed() || itemHidden('complete-pack-30')) { card.hidden = true; return; }
+    // Empty filtered list (a search / filter with no matches): the
+    // pack must not render under the "Nothing matches…" line.
+    // renderGrid() calls renderPackCard() on every reset, so a
+    // filter change hides / shows it in step with the feed.
+    if (filtered().length === 0) { card.hidden = true; return; }
     var pack = state.links.pack;
     var counts = {};
     pack.stickers.forEach(function (id) {
@@ -2119,6 +2413,12 @@
     } else {
       if (!cartEntry(itemId, type)) return;
       state.cart.push({ itemId: itemId, type: type, qty: qty });
+      // First add of this item: the label flip + badge alone are
+      // easy to miss inside a closed panel, so say so — tap the
+      // toast to open the bag. Later + taps on the same item
+      // don't re-toast. No dict loaded yet: skip the toast
+      // rather than flashing the raw key.
+      if (dictsReady()) showToast(t('cart.addedToast'), function () { openCartDrawer(false); });
     }
     saveCart();
     renderCartButtons();
@@ -2140,16 +2440,12 @@
     renderCart();
   }
 
-  /* ---------- remove confirmation: Lili the rabbit asks first ---------- */
-  /* Psychology, on purpose: (1) anthropomorphism — Lili asks in the
-   * first person, and disappointing a character you like is harder
-   * than tapping a button; (2) loss aversion + endowment — the copy
-   * says the sticker is already in your bag, so removing it feels
-   * like a loss, not a non-action; (3) default bias — "Keep it" is
-   * the big warm button, "remove" is small muted text; (4) one
-   * extra step of friction, so a stray tap can never delete. The
-   * stepper reaching 0 is NOT gated — that is N deliberate taps
-   * with the count visibly falling, not an accidental delete. */
+  /* ---------- remove confirmation ---------- */
+  /* Plain confirmation, no persuasion: "Remove" is the primary
+   * button and "Keep it" the secondary, with neutral wording that
+   * states what will happen. The stepper reaching 0 is NOT gated
+   * — that is N deliberate taps with the count visibly falling,
+   * not an accidental delete. */
   var pendingRemoval = null; // { kind: 'line', itemId } | { kind: 'clear' } | { kind: 'bookmarks' } | { kind: 'collections' } | { kind: 'photo', photoId } | { kind: 'photos-clear' }
   function openRemoveModal(kind, itemId, title) {
     if (kind === 'clear') pendingRemoval = { kind: 'clear' };
@@ -2188,15 +2484,17 @@
       $('removeModalConfirm').textContent = t('remove.lineConfirm');
     }
     $('removeModal').hidden = false;
-    document.body.classList.add('modal-open');
+    updateModalLock();
     gaEvent(kind === 'photo' ? 'photo_delete_prompt' : kind === 'photos-clear' ? 'gallery_clear_prompt' : kind === 'bookmarks' || kind === 'collections' ? 'saved_clear_prompt' : 'cart_remove_prompt');
+    recordFocus('remove');
     $('removeModalKeep').focus();
   }
   function closeRemoveModal() {
+    if ($('removeModal').hidden) return;
     $('removeModal').hidden = true;
     pendingRemoval = null;
-    // The drawer is open underneath, so the page stays locked.
-    if (!$('cartDrawer').classList.contains('open')) document.body.classList.remove('modal-open');
+    updateModalLock();
+    restoreFocus('remove');
   }
 
   /* One stepper per buyable item — the count shown is the cart
@@ -2216,8 +2514,11 @@
     el.hidden = false;
     var q = cartQty(itemId);
     if (label) {
-      label.hidden = false;
-      label.innerHTML = '<i class="fi fi-br-shopping-bag"></i> ' + (q === 0 ? t('cart.addToCart') : t('cart.inYourBag'));
+      // No dict loaded: the label is a t() string ("Add to cart" /
+      // "In your bag"), so hide it instead of writing the raw key.
+      // The stepper itself is just a number and stays usable.
+      label.hidden = !dictsReady();
+      if (dictsReady()) label.innerHTML = '<i class="fi fi-br-shopping-bag"></i> ' + (q === 0 ? t('cart.addToCart') : t('cart.inYourBag'));
     }
     var count = el.querySelector('.qty-count');
     if (count) count.textContent = String(q);
@@ -2235,10 +2536,14 @@
   }
 
   function refundLineHtml() {
-    return '<p class="meta">Refund policy: digital files can\'t be returned once downloaded. We refund duplicate charges or a corrupt file, within 7 days of purchase — write in via the feedback form on the About page. Prices include GST.</p>';
+    // Bilingual since Round 1 (cart.refund) — the drawer and the
+    // download page show it in the reader's language. Offline on
+    // first visit the dicts may not be loaded: fall back to the
+    // English text rather than writing the raw key.
+    return '<p class="meta">' + (dictsReady() ? t('cart.refund') : 'Refund policy: digital files can\'t be returned once downloaded. We refund duplicate charges or a corrupt file, within 7 days of purchase — write in via the feedback form on the About page. Prices include GST.') + '</p>';
   }
 
-  /* Pack progress: the DCHToons-style threshold nudge — the complete
+  /* Pack progress: the DCHToons-style threshold nudge — the 30-sticker
    * pack is the digital equivalent of a free-delivery minimum. */
   function packProgressHtml() {
     var pack = state.links && state.links.pack;
@@ -2299,13 +2604,16 @@
     renderCart();
     $('cartDrawer').classList.add('open');
     $('cartDrawerBackdrop').classList.add('open');
-    document.body.classList.add('modal-open');
+    updateModalLock();
+    recordFocus('cart');
     $('cartDrawerClose').focus();
   }
   function closeCartDrawer() {
+    if (!$('cartDrawer').classList.contains('open')) return;
     $('cartDrawer').classList.remove('open');
     $('cartDrawerBackdrop').classList.remove('open');
-    document.body.classList.remove('modal-open');
+    updateModalLock();
+    restoreFocus('cart');
     if (cartDrawerFromRoute) {
       cartDrawerFromRoute = false;
       if ((location.hash || '') === '#/cart') history.replaceState(null, '', '#/');
@@ -2315,6 +2623,11 @@
   function renderCart() {
     var body = $('cartBody');
     if (!body) return;
+    // Offline on first visit the dicts may not be loaded: leave the
+    // static "Loading…" in place rather than writing raw keys into
+    // the drawer (same guard as the other dynamic renders).
+    // applyLang() re-renders via renderDynamicText once they arrive.
+    if (!dictsReady()) return;
     var items = state.cart;
     var html = '';
     if (!items.length) {
@@ -2357,17 +2670,22 @@
         var thumbHtml = thumb
           ? '<button type="button" class="cart-thumb-btn" data-cart-img="' + esc(thumb.full) + '" data-cart-img-title="' + esc(title) + '" aria-label="' + esc(t('cart.viewFull').replace('{title}', title)) + '"><img class="cart-thumb" src="' + esc(thumb.src) + '" alt="' + esc(thumb.alt) + '" loading="lazy" decoding="async"></button>'
           : '';
-        return '<li>' + thumbHtml + '<div class="cart-info"><strong class="cart-title">' + esc(title) + '</strong><br><span class="meta">' + cartItemLabel(it.type) + '</span></div>' +
+        return '<li>' + thumbHtml + '<div class="cart-info"><strong class="cart-title">' + esc(title) + '</strong><br><span class="meta">' + cartItemLabel(it.type) + (entry ? ' · ' + priceLabel(entry.amount) + ' ' + t('cart.each') : '') + '</span></div>' +
           '<span class="cart-price">' + (entry ? priceLabel(entry.amount * qty) : '') + '</span>' +
           '<div class="cart-line"><span class="qty-stepper"><button data-qty-dec="' + esc(it.itemId) + '" aria-label="' + t('cart.oneFewer') + '">−</button><span class="qty-count">' + qty + '</span><button data-qty-inc="' + esc(it.itemId) + '" aria-label="' + t('cart.oneMore') + '">+</button></span>' +
           '<button class="cart-remove" data-cart-remove="' + esc(it.itemId) + '">' + t('cart.remove') + '</button></div></li>';
       }).join('') + '</ul>' +
-      '<p><strong>' + t('cart.subtotal').replace('{amount}', priceLabel(cartTotal())) + '</strong></p>' +
+      // No prices loaded yet (or the links failed): the subtotal
+      // would read S$0.00 and Checkout would read "Checkout — S$0",
+      // so both hide until the links arrive; a failed load shows
+      // the error line instead.
+      (state.links ? '<p><strong>' + t('cart.subtotal').replace('{amount}', priceLabel(cartTotal())) + '</strong></p>' : '') +
       packProgressHtml() +
       '<p class="meta">' + t('cart.onePayment') + '</p>' +
       refundLineHtml() +
-      '<p><button id="checkoutBtn">' + t('cart.checkout').replace('{amount}', priceLabel(cartTotal())) + '</button> ' +
+      '<p>' + (state.links ? '<button id="checkoutBtn">' + t('cart.checkout').replace('{amount}', priceLabel(cartTotal())) + '</button> ' : '') +
       '<button id="clearCartBtn">' + t('cart.clear') + '</button></p>' +
+      (state.linksFailed ? '<p class="comment-msg">' + t('cart.linksFailed') + '</p>' : '') +
       '<p id="checkoutMsg" class="comment-msg" aria-live="polite"></p>' +
       '<div class="order-card"><p><strong>' + t('cart.saveDraftHeading') + '</strong></p>' +
       '<p class="meta">' + t('cart.saveDraftHelp') + '</p>' +
@@ -2393,11 +2711,15 @@
     state.cartDrafts.push({ name: name || t('cart.untitledDraft'), items: state.cart.slice(), createdAt: new Date().toISOString() });
     saveDrafts();
     renderCart();
+    showToast(t('cart.draftSaved'));
   }
 
   function restoreDraft(i) {
     var d = state.cartDrafts[i];
     if (!d) return;
+    // Restoring replaces the cart: confirm first when there is
+    // anything to lose.
+    if (state.cart.length && !window.confirm(t('cart.draftRestoreConfirm'))) return;
     state.cart = d.items.filter(function (it) { return it && typeof it.itemId === 'string'; });
     saveCart();
     renderCartButtons();
@@ -2405,9 +2727,18 @@
   }
 
   function deleteDraft(i) {
+    if (!window.confirm(t('cart.draftDeleteConfirm'))) return;
     state.cartDrafts.splice(i, 1);
     saveDrafts();
     renderCart();
+  }
+
+  /* Checkout errors name the item when the server says which one
+   * (unknown_item may carry itemId) and offer an explicit retry:
+   * a dead end with no next step is worse than the error itself.
+   * The retry button is wired in the cartBody delegation below. */
+  function checkoutRetryHtml(msg) {
+    return esc(msg) + ' <button type="button" id="checkoutRetry">' + esc(t('cart.retry')) + '</button>';
   }
 
   function checkoutCart() {
@@ -2432,16 +2763,19 @@
         if (x.status === 503 && x.d.error === 'checkout_not_configured') {
           msg.textContent = t('cart.checkoutNotConfigured');
         } else if (x.status === 400 && x.d.error === 'unknown_item') {
-          msg.textContent = t('cart.unknownItem');
+          var badId = x.d.itemId || x.d.item || null;
+          var badIt = badId ? findCartItem(badId) : null;
+          var badEntry = badIt ? cartEntry(badIt.itemId, badIt.type) : null;
+          msg.innerHTML = checkoutRetryHtml(badEntry ? t('cart.unknownItemNamed').replace('{title}', badEntry.title) : t('cart.unknownItem'));
         } else if (x.status === 429) {
           msg.textContent = t('cart.tooMany');
         } else {
-          msg.textContent = t('cart.checkoutFailed');
+          msg.innerHTML = checkoutRetryHtml(t('cart.checkoutFailed'));
         }
       })
       .catch(function () {
         if (btn) btn.disabled = false;
-        if (msg) msg.textContent = t('cart.checkoutFailed');
+        if (msg) msg.innerHTML = checkoutRetryHtml(t('cart.checkoutFailed'));
       });
   }
 
@@ -2544,7 +2878,7 @@
             return;
           }
           body.innerHTML = e.message === 'not_found'
-            ? '<p>' + t('download.noOrderYet') + '</p>'
+            ? '<p>' + t('download.noOrderYet') + '</p><p><button id="downloadRetry">' + t('download.tryAgain') + '</button></p>'
             : '<p>' + t('download.loadFailed') + '</p>';
         });
     })();
@@ -3190,8 +3524,14 @@
     state.lang = b.dataset.lang; state.shown = PAGE_SIZE;
     document.querySelectorAll('.lang-toggle button').forEach(function (x) {
       x.classList.toggle('active', x === b);
+      x.setAttribute('aria-pressed', String(x === b));
     });
     renderGrid();
+    // Like a series/topic tap (which closes via the hashchange
+    // below), picking a language is done — close the sheet rather
+    // than leaving it open over the filtered grid. The content
+    // filter applies immediately; the sheet is only a container.
+    if (filterSheetOpen()) closeFilterSheet(true);
   });
 
   // The UI-language switch lives inside the shared nav's account
@@ -3215,7 +3555,7 @@
     location.hash = (state.topic === t) ? '#/' : '#/topic/' + encodeURIComponent(t);
   });
 
-  // Filter sheet (mobile): FAB toggles; close ×, "Show results",
+  // Filter sheet (mobile): FAB toggles; close ×, "Done",
   // backdrop tap and Esc all close it and return focus to the FAB.
   // A series/topic tap inside the sheet changes the hash, and the
   // hashchange handler below closes the sheet for that case.
@@ -3446,10 +3786,24 @@
     var rec = state.currentSlug ? findSet(state.currentSlug) : null;
     if (!rec) return;
     $('columnModalTitle').textContent = rec.title;
-    // The stored column text is the backdrop: it goes first, verbatim.
-    // The researched brief follows under its own heading. Each gets a
-    // section card so the original column (red edge) and the brief
-    // (cream card, yellow edge) are unmistakable at a glance.
+    $('columnModalBody').innerHTML = columnModalBodyHtml(rec);
+    $('columnModal').hidden = false;
+    updateModalLock();
+    updateModalLangButtons();
+    recordFocus('column');
+    $('columnModalClose').focus();
+    gaEvent('column_modal', { slug: state.currentSlug || '' });
+  }
+
+  /* The modal body, built from the set record: the stored column
+   * text is the backdrop and goes first, verbatim; the researched
+   * brief follows under its own heading. Each gets a section card
+   * so the original column (red edge) and the brief (cream card,
+   * yellow edge) are unmistakable at a glance. Built by a pure
+   * function so a language switch can rebuild it in place (see
+   * rerenderColumnModal) — the column body itself stays in its
+   * source language; only the chrome (section headings) re-labels. */
+  function columnModalBodyHtml(rec) {
     var body = '';
     if (rec.column_source) {
       body += '<section class="col-section col-source"><h3>' + t('reader.column') + '</h3>' + mdToHtml(rec.column_source) + '</section>';
@@ -3457,15 +3811,43 @@
     } else {
       body = '<section class="col-section col-brief">' + mdToHtml(rec.column_md || t('column.empty')) + '</section>';
     }
-    $('columnModalBody').innerHTML = body;
-    $('columnModal').hidden = false;
-    document.body.classList.add('modal-open');
-    gaEvent('column_modal', { slug: state.currentSlug || '' });
+    return body;
+  }
+
+  /* In-modal EN/中文 switch (the segmented control in the
+   * modal-box header): wired to the existing setLang(), which
+   * re-labels the chrome through applyLang() → renderDynamicText()
+   * → rerenderColumnModal() below. The reader's scroll position
+   * in the modal body survives the rebuild. The toggle is inside
+   * the modal's own stacking context (fixed z-index 50) — nothing
+   * is raised above the modal. */
+  function updateModalLangButtons() {
+    document.querySelectorAll('#columnModal [data-modal-lang]').forEach(function (b) {
+      var active = b.getAttribute('data-modal-lang') === state.uiLang;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  function rerenderColumnModal() {
+    var rec = state.currentSlug ? findSet(state.currentSlug) : null;
+    if (!rec) return;
+    var bodyEl = $('columnModalBody');
+    var y = bodyEl ? bodyEl.scrollTop : 0;
+    if (bodyEl) {
+      bodyEl.innerHTML = columnModalBodyHtml(rec);
+      bodyEl.scrollTop = y;
+    }
+    updateModalLangButtons();
   }
 
   function closeColumnModal() {
+    if ($('columnModal').hidden) return;
     $('columnModal').hidden = true;
-    document.body.classList.remove('modal-open');
+    updateModalLock();
+    // Focus returns to the column button that opened the modal;
+    // if that is gone (a route change hid the reader), fall back
+    // to whatever had focus when the modal opened.
+    if (!focusIfVisible($('columnBtn'))) restoreFocus('column');
   }
 
   /* ---------- sticker modal ---------- */
@@ -3487,12 +3869,17 @@
     $('stickerModalZh').textContent = s.zh || '';
     $('stickerModalPoint').textContent = s.point || '';
     $('stickerModalScene').textContent = s.scene || '';
+    var stickerWasHidden = $('stickerModal').hidden;
     $('stickerModal').hidden = false;
-    document.body.classList.add('modal-open');
+    updateModalLock();
     loadStickerLike(s.id);
     loadStickerBookmark(s.id);
     renderStickerBuyBtn();
     renderCartButtons();
+    // A fresh open moves focus into the modal; stepping to the
+    // next / previous sticker re-opens it in place and must not
+    // yank focus off the nav buttons.
+    if (stickerWasHidden) { recordFocus('sticker'); $('stickerModalClose').focus(); }
     gaEvent('sticker_modal', { slug: state.currentSlug || '', n: String(n) });
   }
 
@@ -3510,15 +3897,20 @@
     openStickerModal(list[(i + dir + list.length) % list.length].n);
   }
 
-  function closeStickerModal() {
+  function closeStickerModal(keepHash) {
+    var stickerWasOpen = !$('stickerModal').hidden;
     $('stickerModal').hidden = true;
-    document.body.classList.remove('modal-open');
+    updateModalLock();
     state.currentSticker = null;
     // A deep link (#/set/<slug>/sticker/<n>) brought the reader here:
     // leaving it in the address bar would reopen the modal on reload,
     // so step back to the plain set URL without triggering a route.
+    // A route change passes keepHash: the new route already captured
+    // the hash, and the modal is about to reopen for it.
+    if (keepHash) { if (stickerWasOpen) restoreFocus('sticker'); return; }
     var m = (location.hash || '').match(/^#\/set\/([^/]+)\/sticker\/\d+$/);
     if (m) history.replaceState(null, '', '#/set/' + m[1]);
+    if (stickerWasOpen) restoreFocus('sticker');
   }
 
   /* ---------- image lightbox (cart thumbnails) ---------- */
@@ -3533,7 +3925,9 @@
     img.src = src;
     img.alt = title || '';
     $('imageModal').hidden = false;
-    document.body.classList.add('modal-open');
+    updateModalLock();
+    recordFocus('image');
+    $('imageModalClose').focus();
     gaEvent(eventName || 'cart_image_modal', { title: title || '' });
   }
 
@@ -3720,11 +4114,24 @@
   }
 
   function closeImageModal() {
+    if ($('imageModal').hidden) return;
     $('imageModal').hidden = true;
-    // The lightbox can open from the cart drawer: leave the page
-    // locked while the drawer is still open underneath.
-    if (!$('cartDrawer').classList.contains('open')) document.body.classList.remove('modal-open');
+    updateModalLock();
+    restoreFocus('image');
     $('imageModalImg').removeAttribute('src');
+  }
+
+  /* Close every overlay at once. Called on route change (see
+   * routeInner): the individual closes are idempotent on already
+   * hidden modals, and each keeps the scroll-lock bookkeeping for
+   * the drawer underneath correct. */
+  function closeAllModals() {
+    closeColumnModal();
+    closeStickerModal(true); // keepHash: the new route may be a
+    // sticker deep link and already captured the hash
+    closeImageModal();
+    closeRemoveModal();
+    closeCartDrawer();
   }
 
   /* ---------- per-sticker like / collect / share ---------- */
@@ -3735,6 +4142,9 @@
    * toggles (set slugs and sticker ids never collide). */
 
   function renderStickerLike(count, liked) {
+    // Signed out: localStorage residue must never render as
+    // "Liked" (same guard as renderLike).
+    liked = liked && !!state.session;
     var btn = $('stickerLikeBtn'), countEl = $('stickerLikeCount');
     if (!btn) return;
     btn.innerHTML = '<i class="fi fi-br-heart"></i> ' + (liked ? t('reader.liked') : t('reader.like'));
@@ -3761,7 +4171,7 @@
   function toggleStickerLike() {
     var s = state.currentSticker;
     if (!s) return;
-    if (!state.session) { location.hash = '#/login'; return; }
+    if (!state.session) { requireSignIn($('stickerShareMsg'), 'saved.signInToLike'); return; }
     var id = s.id;
     var likedMap = lsGet(LS_LIKED_KEY);
     var liked = !likedMap[id];
@@ -3773,7 +4183,7 @@
     renderStickerLike(counts[id], liked);
     fetch('/api/stickers/' + encodeURIComponent(id) + '/like', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
-        if (r.status === 401) { location.hash = '#/login'; throw new Error('signed out'); }
+        if (r.status === 401) { location.hash = loginUrlWithReturn(); throw new Error('signed out'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
@@ -3801,6 +4211,9 @@
   }
 
   function renderStickerBookmark(bookmarked) {
+    // Signed out: localStorage residue must never render as
+    // "Collected" (same guard as renderBookmarkBtn).
+    bookmarked = bookmarked && !!state.session;
     var btn = $('stickerBookmarkBtn');
     if (!btn) return;
     btn.innerHTML = '<i class="fi fi-br-bookmark"></i> ' + (bookmarked ? t('sticker.collected') : t('sticker.collect'));
@@ -3820,7 +4233,7 @@
   function toggleStickerBookmark() {
     var s = state.currentSticker;
     if (!s) return;
-    if (!state.session) { location.hash = '#/login'; return; }
+    if (!state.session) { requireSignIn($('stickerShareMsg'), 'saved.signInToSave'); return; }
     var id = s.id;
     var btn = $('stickerBookmarkBtn');
     var bookmarked = btn && btn.getAttribute('data-bookmarked') === 'true';
@@ -3841,7 +4254,7 @@
     updateSavedBadges();
     fetch(url, options)
       .then(function (r) {
-        if (r.status === 401) { location.hash = '#/login'; throw new Error('signed out'); }
+        if (r.status === 401) { location.hash = loginUrlWithReturn(); throw new Error('signed out'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
@@ -3963,6 +4376,16 @@
   wireStepper('cartSetStepper', function () { return state.currentSlug ? { type: 'set', itemId: state.currentSlug } : null; });
   wireStepper('stickerCartStepper', function () { var s = state.currentSticker; return s ? { type: 'single', itemId: s.id } : null; });
   wireStepper('packCartStepper', function () { return { type: 'pack', itemId: 'complete-pack-30' }; });
+  // The sticker dialog's "Add to cart" label is a real button (the
+  // set/pack labels stay spans): at qty 0 a tap adds one; once the
+  // sticker is in the bag the label reads "In your bag" and a tap
+  // opens the drawer to show it.
+  $('stickerAddLabel').addEventListener('click', function () {
+    var s = state.currentSticker;
+    if (!s) return;
+    if (cartQty(s.id) === 0) setQty('single', s.id, 1);
+    else openCartDrawer(false);
+  });
   // Cart page actions are delegated — renderCart rebuilds the body.
   $('cartBody').addEventListener('click', function (e) {
     var t = e.target;
@@ -3993,6 +4416,7 @@
     if (t.id === 'clearCartBtn') { openRemoveModal('clear'); return; }
     if (t.id === 'emptyCartBrowse') { closeCartDrawer(); return; }
     if (t.id === 'checkoutBtn') { checkoutCart(); return; }
+    if (t.id === 'checkoutRetry') { checkoutCart(); return; }
   });
   $('cartBody').addEventListener('submit', function (e) {
     if (e.target && e.target.id === 'draftForm') { e.preventDefault(); saveDraft(); }
@@ -4010,6 +4434,18 @@
   $('columnBtn').addEventListener('click', openColumnModal);
   $('columnModalClose').addEventListener('click', closeColumnModal);
   $('columnModalBackdrop').addEventListener('click', closeColumnModal);
+  // In-modal language switch (see rerenderColumnModal): setLang()
+  // does the work; the active state updates immediately, and the
+  // body rebuild follows through renderDynamicText() once the
+  // (possibly lazy-loaded) dict arrives.
+  $('columnModal').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-modal-lang]') : null;
+    if (!b) return;
+    var lang = b.getAttribute('data-modal-lang');
+    if (lang !== 'en' && lang !== 'zh') return;
+    setLang(lang);
+    updateModalLangButtons();
+  });
   $('stickerModalClose').addEventListener('click', closeStickerModal);
   $('stickerModalBackdrop').addEventListener('click', closeStickerModal);
   $('imageModalClose').addEventListener('click', closeImageModal);
@@ -4033,11 +4469,27 @@
     else if (p.kind === 'photo') { gaEvent('photo_delete_confirmed'); deletePhoto(p.photoId); }
     else if (p.kind === 'photos-clear') { gaEvent('gallery_clear_confirmed'); clearPhotos(); }
     else { gaEvent('cart_remove_confirmed'); removeFromCart(p.itemId); }
+    // The confirmed removal re-renders the list behind the modal,
+    // which can detach the control focus just returned to — anchor
+    // focus on the drawer's close button when it is still open.
+    if ($('cartDrawer').classList.contains('open')) $('cartDrawerClose').focus();
   });
   $('removeModalClose').addEventListener('click', closeRemoveModal);
   $('removeModalBackdrop').addEventListener('click', closeRemoveModal);
   $('stickerModalPrev').addEventListener('click', function () { stickerNav(-1); });
   $('stickerModalNext').addEventListener('click', function () { stickerNav(1); });
+  // Disabled Previous/Next must not navigate: aria-disabled links
+  // still fire click on keyboard activation (Enter), and href="#"
+  // would route the reader back to the homepage. Mouse taps never
+  // reach them (pointer-events:none in styles.css); this guards
+  // the keyboard path. (The ArrowLeft/ArrowRight handler below
+  // already checks aria-disabled.)
+  [$('prevLink'), $('nextLink')].forEach(function (link) {
+    if (!link) return;
+    link.addEventListener('click', function (e) {
+      if (link.hasAttribute('aria-disabled')) e.preventDefault();
+    });
+  });
   $('stickerGrid').addEventListener('click', function (e) {
     var cell = e.target.closest ? e.target.closest('.sticker-cell') : null;
     if (cell) openStickerModal(cell.getAttribute('data-n'));
@@ -4066,6 +4518,26 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA') return; // typing, not navigating
       e.preventDefault();
       stickerNav(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+
+  // Tab trap: while an overlay is open, Tab cycles inside it
+  // instead of wandering to the page behind (which is scroll-locked
+  // and backdrop-covered). Shift+Tab wraps the other way; a Tab
+  // from outside the overlay (focus never moved in, or a
+  // programmatic move) pulls focus to its first element.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var overlay = topOverlay();
+    if (!overlay) return;
+    var items = focusableIn(overlay);
+    if (!items.length) { e.preventDefault(); return; }
+    var first = items[0], last = items[items.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !overlay.contains(active)) { e.preventDefault(); last.focus(); }
+    } else {
+      if (active === last || !overlay.contains(active)) { e.preventDefault(); first.focus(); }
     }
   });
 
@@ -4113,6 +4585,13 @@
       }
     }
     if (e.target && e.target.id === 'replyCancel') setReplyTo(null);
+    // Post-payment "Try again": re-run the lookup for the current
+    // hash query instead of asking the reader to reload or look
+    // the order up by hand.
+    if (e.target && e.target.id === 'downloadRetry') {
+      renderDownload(new URLSearchParams((location.hash.split('?')[1] || '')));
+      return;
+    }
     var sortBtn = e.target && e.target.closest ? e.target.closest('[data-sort]') : null;
     if (sortBtn && $('bookmarksBody') && $('bookmarksBody').contains(sortBtn)) {
       state.bookmarksSort = sortBtn.getAttribute('data-sort');

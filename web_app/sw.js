@@ -26,18 +26,28 @@
  * they are versioned by their own ?v= and must never be served
  * from this origin's cache.
  *
- * The i18n dict URLs carry ?v=4 to match loadDicts() (I18N_V=4):
+ * The i18n dict URLs carry ?v=5 to match loadDicts() (I18N_V=5):
  * precaching the bare URLs used to serve the previous deploy's
  * dicts stale-while-revalidate, so a new key rendered as its raw
- * key on first load after a deploy (seen 2026-12-01).
+ * key on first load after a deploy (seen 2026-12-01). series.json
+ * and config.json carry ?v=12 the same way (DATA_V=12 in app.js):
+ * the app fetches them versioned, so the precache must match.
  */
-var CACHE = 'sticker-showcase-v57';
-var CORE = ['/', '/index.html', '/app.js?v=60', '/styles.css?v=49', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json', '/data/config.json', '/data/i18n/en.json?v=4', '/data/i18n/zh.json?v=4', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
+var CACHE = 'sticker-showcase-v58';
+var CORE = ['/', '/index.html', '/app.js?v=61', '/styles.css?v=50', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=5', '/data/i18n/zh.json?v=5', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) { return cache.addAll(CORE); })
+    caches.open(CACHE).then(function (cache) {
+      // Per-entry catch: one failing entry (offline, a 404) used
+      // to reject the whole addAll, so skipWaiting never ran and
+      // the new worker never took over. A missed entry is still
+      // fetched on demand by the fetch handler below.
+      return Promise.all(CORE.map(function (url) {
+        return cache.add(url).catch(function () { /* skip this entry */ });
+      }));
+    })
       .then(function () { return self.skipWaiting(); })
       .catch(function () { /* offline on first install — try again next visit */ })
   );

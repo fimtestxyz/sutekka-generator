@@ -16,6 +16,12 @@
   --muted: #6b6259;
   --border: #e3dcc9;
   --accent: #e2543e;
+  /* Text red: brand red as body text is 3.4:1 on paper (fails AA
+   * 4.5:1), so small text uses this deeper red instead — 5.15:1 on
+   * paper, 5.61:1 on surface, 4.68:1 on cream. TEXT ONLY, never a
+   * large-surface fill; --accent stays for buttons, borders,
+   * graphics and large display text. */
+  --text-red: #b3402a;
   --accent-soft: #f6e8e4;
   --gold: #f2c230;
   --peri: #c9ced9;
@@ -32,7 +38,7 @@ body {
   font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   line-height: 1.55;
 }
-a { color: var(--accent); }
+a { color: var(--text-red); }
 img { max-width: 100%; display: block; }
 
 /* Skip link: hidden until keyboard focus, then a visible pill. */
@@ -60,7 +66,7 @@ img { max-width: 100%; display: block; }
  * Express." — accent, Nunito 800, directly under the H1 so the
  * 20-second test is answered before the search/grid. The p.intro-tagline
  * selector outranks .intro p above (class+element beats it). */
-.intro p.intro-tagline { color: var(--accent); font: 800 1.05rem/1.4 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; letter-spacing: 0.04em; margin: 0 0 8px; }
+.intro p.intro-tagline { color: var(--text-red); font: 800 1.05rem/1.4 "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; letter-spacing: 0.04em; margin: 0 0 8px; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .controls input[type="search"] {
@@ -88,8 +94,8 @@ img { max-width: 100%; display: block; }
 /* Filter sheet: on desktop the wrapper is display:contents, so the
  * controls / chips / topics lay out exactly as if the wrapper were
  * not there, and the FAB + backdrop + sheet chrome (handle, header,
- * "Show results") stay hidden. The ≤719px rules below turn the
- * wrapper into a fixed bottom sheet and show the FAB. */
+ * "Done") stay hidden. The ≤719px rules below turn the wrapper
+ * into a fixed bottom sheet and show the FAB. */
 .filter-sheet { display: contents; }
 .filter-fab, .filter-sheet-backdrop { display: none; }
 .filter-sheet-handle, .filter-sheet-head, .filter-sheet-apply { display: none; }
@@ -100,7 +106,7 @@ img { max-width: 100%; display: block; }
 
 /* Home feed: a single-column list — one set per row, full width of
  * the content area on every screen. The .grid name and #grid id stay
- * (JS + aria-live reference them), but there is no multi-column grid
+ * (JS references them), but there is no multi-column grid
  * any more. The .card base rules below stay shared with the set
  * page's "more in this series" strip (.strip .card), so every feed
  * layout rule is scoped under #grid and the strip is untouched. */
@@ -159,7 +165,18 @@ img { max-width: 100%; display: block; }
 
 .crumbs { color: var(--muted); font-size: 0.9rem; }
 .crumbs a { text-decoration: none; }
-#comicTitle { font-size: 1.7rem; margin: 4px 0; }
+#setTitle { font-size: 1.7rem; margin: 4px 0; color: var(--text); }
+/* Short red rule under the set title, mirroring the comics detail
+ * page (#comicTitle::after). The old #comicTitle rule here was an
+ * orphan: the element is id="setTitle", so the title had no size
+ * rule on desktop. */
+#setTitle::after { content: ""; display: block; width: 56px; height: 4px; background: var(--accent); border-radius: 2px; margin-top: 10px; }
+/* Set meta + card meta, colour-coded like the comics detail/card
+ * renderers: series in deep text red at weight 700, date in ink-soft,
+ * middot separator muted. */
+.meta .meta-series, .card-meta .meta-series { color: var(--text-red); font-weight: 700; }
+.meta .meta-sep, .card-meta .meta-sep { color: var(--muted); }
+.meta .meta-date, .card-meta .meta-date { color: var(--muted); }
 .meta { color: var(--muted); margin: 0 0 14px; }
 .stage {
   position: relative;
@@ -238,13 +255,17 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--text); border-radius: 999px;
   background: var(--text); color: var(--bg);
 }
+/* Disabled form controls (the comment form while comments are not
+ * live): visibly inert, never a live-looking Post button. */
+.comment-form button:disabled, .comment-form textarea:disabled {
+  opacity: 0.5; cursor: not-allowed;
+}
 .prevnext { display: flex; justify-content: space-between; margin: 10px 0 22px; }
 .prevnext a { text-decoration: none; font-weight: 600; }
 .prevnext a[aria-disabled="true"] { color: var(--muted); pointer-events: none; font-weight: 400; }
 .behind { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; }
 .behind summary { cursor: pointer; font-weight: 700; }
 .behind .facts { color: var(--muted); font-size: 0.92rem; }
-.behind .qa-line { font-size: 0.9rem; }
 .more-series h2 { font-size: 1.1rem; margin: 26px 0 10px; }
 .strip { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .strip .card h2 { font-size: 0.9rem; }
@@ -252,6 +273,9 @@ img { max-width: 100%; display: block; }
 #about p { max-width: 62ch; }
 .foot { border-top: 1px solid var(--border); padding: 18px; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .foot a { color: var(--muted); }
+/* The dash + tagline + middot stay on one line (see index.html):
+ * a wrap between them stranded the separators. */
+.foot-seg { white-space: nowrap; }
 
 @media (min-width: 720px) {
   .intro h1 { font-size: 2rem; }
@@ -296,6 +320,17 @@ img { max-width: 100%; display: block; }
   cursor: pointer; border: 1px solid var(--border); border-radius: 999px;
   background: var(--surface); color: var(--text);
 }
+/* Column modal language switch: a small EN/中文 segmented control
+ * in the modal-box header, inside the modal's own stacking context
+ * (the modal is fixed z-index 50; nothing is raised above it).
+ * The right margin clears the absolute close button. */
+.modal-lang { display: flex; gap: 4px; justify-content: flex-end; margin: 0 44px 8px 0; }
+.modal-lang button {
+  padding: 4px 10px; font-size: 0.85rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--text);
+}
+.modal-lang button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .modal-body h3 { font-size: 1.05rem; margin: 16px 0 6px; }
 .modal-body h4 { font-size: 0.95rem; margin: 14px 0 4px; }
 .modal-body p { margin: 6px 0; }
@@ -315,7 +350,7 @@ img { max-width: 100%; display: block; }
 .modal-body .col-source { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); }
 .modal-body .col-brief { background: var(--cream); border: 1px solid var(--border); border-left: 4px solid var(--gold); }
 .modal-body .col-section > h3 { margin: 0 0 8px; font-size: 1rem; letter-spacing: 0.02em; }
-.modal-body .col-source > h3 { color: var(--accent); }
+.modal-body .col-source > h3 { color: var(--text-red); }
 .modal-body .col-brief > h3 { color: var(--text); }
 /* Lede: the first paragraph of each section, larger and roomier. */
 .modal-body .col-lede { font-size: 1.06rem; line-height: 1.7; }
@@ -324,11 +359,11 @@ img { max-width: 100%; display: block; }
 .modal-body .col-kicker { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.04em; margin: 10px 0 4px; }
 /* Content sub-headings (## … is an h3; ### … and the columns' 一、/二、…
  * sections are h4): red so a long brief scans at a glance. */
-.modal-body .col-section h4 { color: var(--accent); }
+.modal-body .col-section h4 { color: var(--text-red); }
 /* **bold** is how the brief marks verified figures and dates — red so
  * they stand out while scanning. The source column has almost no
  * bold, so red strongs also mark "this is the brief talking". */
-.modal-body strong { color: var(--accent); }
+.modal-body strong { color: var(--text-red); }
 /* `code` (arXiv ids, file names, Lean snippets): periwinkle tint. */
 .modal-body code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -417,6 +452,10 @@ body.filter-open { overflow: hidden; }
 
 /* The column button gets the same click-me treatment as the stickers. */
 .tap-me { animation: tap-nudge 1.6s ease-in-out infinite; }
+/* Reduced motion: the tap nudge is a looping attention animation,
+ * so it stops entirely (same treatment .empty-art already gets
+ * next to its own keyframes). */
+@media (prefers-reduced-motion: reduce) { .tap-me, .tap-badge { animation: none; } }
 
 /* Sticker lightbox navigation: previous / next arrows. */
 .modal-nav {
@@ -485,8 +524,8 @@ body.filter-open { overflow: hidden; }
    the "Uicons by Flaticon" footer attribution (already in the footer). */
 .fi { font-size: 1.05em; line-height: 1; vertical-align: -0.12em; }
 button .fi, summary .fi, h2 .fi, p .fi { margin-right: 0.35em; }
-#bookmarkBtn[data-bookmarked="true"], #stickerBookmarkBtn[data-bookmarked="true"] { color: var(--accent); }
-#bookmarkBtn[data-bookmarked="true"] .fi, #stickerBookmarkBtn[data-bookmarked="true"] .fi { color: var(--accent); }
+#bookmarkBtn[data-bookmarked="true"], #stickerBookmarkBtn[data-bookmarked="true"] { color: var(--text-red); }
+#bookmarkBtn[data-bookmarked="true"] .fi, #stickerBookmarkBtn[data-bookmarked="true"] .fi { color: var(--text-red); }
 
 /* Shared state: after a successful share the button turns green and
  * reads Shared for a few seconds, then reverts. Same on the set page
@@ -508,8 +547,8 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
     background: var(--surface); color: var(--text);
   }
   /* Saved uses the same accent state as the set-level Bookmark button. */
-  #mobileSaveBtn[data-bookmarked="true"] { color: var(--accent); }
-  #mobileSaveBtn[data-bookmarked="true"] .fi { color: var(--accent); }
+  #mobileSaveBtn[data-bookmarked="true"] { color: var(--text-red); }
+  #mobileSaveBtn[data-bookmarked="true"] .fi { color: var(--text-red); }
   /* The fixed bar would cover the last of the reader — leave room. */
   #reader { padding-bottom: 92px; }
   /* ≤719px header rules (labelled swipeable second row, wordmark
@@ -617,6 +656,34 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
  * the accent fill (same as a pressed Like) so they read as the one
  * action that costs money; everything else on the page stays neutral. */
 #buySetBtn, #stickerBuyBtn, #packBuyBtn { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The pack Buy button had only background/border/color here — no
+ * padding, font-size or radius, so on desktop it fell back to UA
+ * ~13px defaults. (Display/width/min-height stay in the ≤719px
+ * block below, where it goes full-width.) */
+#packBuyBtn { padding: 12px 18px; font-size: 1rem; border-radius: 999px; cursor: pointer; }
+/* Cart drawer buttons (checkout / clear / pack-add / draft
+ * restore+delete) are rendered by JS with no class and had NO base
+ * rule at all — on desktop they were UA ~13px defaults. The sizing
+ * lives here; only display/width stay mobile-only (see the ≤719px
+ * block below), where checkout/clear go full-width. */
+#checkoutBtn {
+  min-height: 48px; font-size: 1rem; font-weight: 700; padding: 12px 18px;
+  border-radius: 999px; cursor: pointer;
+  background: var(--accent); border: 1px solid var(--accent); color: #fff;
+}
+/* While the checkout request is in flight the button is disabled
+ * (see checkoutCart): visibly inert, not a live-looking red button. */
+#checkoutBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+#clearCartBtn {
+  min-height: 44px; margin-top: 10px; font-size: 0.95rem; padding: 10px 16px;
+  border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+[data-pack-add], [data-draft-restore], [data-draft-delete] {
+  min-height: 44px; padding: 10px 14px; font-size: 0.95rem;
+  border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
 .pack-card {
   margin: 28px 0 8px; padding: 18px 20px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -630,7 +697,7 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 }
 .order-card p { margin: 4px 0; }
 .download-list { line-height: 2; }
-.download-list a { color: var(--accent); }
+.download-list a { color: var(--text-red); }
 .find-order { margin-top: 28px; }
 .find-order input { display: block; width: 100%; max-width: 420px; margin-bottom: 8px; }
 /* Pack progress bar (cart page): the threshold nudge. */
@@ -654,6 +721,11 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 .add-cart-label { font-size: 0.95rem; font-weight: 600; vertical-align: middle; white-space: nowrap; }
 .add-cart-label .fi { margin-right: 0.35em; }
 .add-cart-label[hidden] { display: none; }
+/* The sticker dialog's label is a real <button> (the set/pack
+ * labels stay spans): strip the UA button chrome so it reads as
+ * the same label, with a hover hint that it taps. */
+button.add-cart-label { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+button.add-cart-label:hover { color: var(--text-red); }
 
 /* Personal gallery: photo grid + upload row. */
 .upload-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
@@ -662,7 +734,10 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 .photo-view { display: block; width: 100%; padding: 0; border: none; background: none; cursor: pointer; }
 .photo-view img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: var(--radius); }
 .photo-del { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1.1rem; line-height: 1; cursor: pointer; }
-.photo-card figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The internal filename under each photo is hidden: it is an
+ * upload artefact, not something the reader needs. The name stays
+ * in the photo's aria-labels and the lightbox title. */
+.photo-card figcaption { display: none; }
 
 /* Empty saved shelves: Lili on a bookmark / peeking out of a folder.
  * Same art + copy pattern as the empty cart. */
@@ -670,7 +745,7 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 .clear-row { text-align: right; margin: 2px 0 10px; }
 /* Small muted underlined link-button (clear-all actions). */
 .text-btn { background: none; border: none; padding: 0; cursor: pointer; color: var(--muted); font-size: 0.9rem; text-decoration: underline; text-underline-offset: 2px; }
-.text-btn:hover { color: var(--accent); }
+.text-btn:hover { color: var(--text-red); }
 
 /* Empty cart: Lili peeking out of an empty bag, gently bobbing. */
 .empty-cart { text-align: center; padding: 28px 8px 8px; }
@@ -681,16 +756,18 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 .empty-text { margin: 0 0 6px; line-height: 1.55; }
 .empty-hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 16px; }
 
-/* Remove confirmation: Lili the rabbit asks first. The image is
- * Lili's own sticker (riemann-rashomon-01, 320 px thumb). */
+/* Remove confirmation: plain, honest wording (see app.js).
+ * "Remove" is the primary button; "Keep it" is the muted
+ * secondary. The image is Lili's own sticker
+ * (riemann-rashomon-01, 320 px thumb). */
 .remove-modal-box { text-align: center; max-width: 360px; }
 .remove-modal-img { display: block; width: 128px; height: auto; margin: 2px auto 10px; border-radius: 14px; }
 .remove-modal-box h2 { margin: 0 28px 8px; font-size: 1.3rem; }
 .remove-modal-box p { margin: 0; line-height: 1.55; }
 .remove-modal-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
-.remove-modal-keep { min-width: 220px; }
-.remove-modal-confirm { background: none; border: none; padding: 4px; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
-.remove-modal-confirm:hover { color: var(--text); }
+.remove-modal-confirm { min-width: 220px; }
+.remove-modal-keep { background: none; border: none; padding: 4px; color: var(--muted); text-decoration: underline; font: inherit; cursor: pointer; }
+.remove-modal-keep:hover { color: var(--text); }
 
 /* Cart drawer: slides in from the right (DCHToons-style). The image
  * lightbox (z-50) stays above it, since it opens from the drawer. */
@@ -732,6 +809,20 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   .cart-line { flex: none; justify-content: flex-end; }
 }
 
+/* Toast: one transient message, bottom-centre, above everything
+ * (z-60): adds happen inside the modals (z-50) too, and a toast
+ * hidden behind a modal backdrop would be invisible. Tappable
+ * when it carries an action (the add-to-cart toast opens the bag). */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  z-index: 60; max-width: min(92vw, 420px); padding: 12px 18px;
+  background: var(--text); color: var(--bg); border-radius: 999px;
+  font-size: 0.95rem; font-weight: 700; text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.toast[hidden] { display: none; }
+.toast-action { cursor: pointer; }
+
 /* Announcement banner (admin-controlled, #/kangle settings). */
 .announcement {
   background: var(--surface); border: 1px solid var(--border);
@@ -761,7 +852,8 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   body { font-size: 16px; line-height: 1.6; }
 
   /* Headings: h1 clamps to a 28px floor (was 25.6px on the home intro,
-   * and the reader h1 #setTitle had NO rule at all — UA 32px default);
+   * and the reader h1 #setTitle had no desktop size rule before the
+   * 2026-12-01 UX round retargeted it — UA 32px default);
    * section h2s were 17.6–20px, now a 22px floor. */
   .intro h1, #reader h1, main.view h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.15; }
   #reader h2, #about h2, .pack-card h2, .modal-box h2, .drawer-head h2,
@@ -785,13 +877,12 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   /* Feed card image is already width:100% stacked (rule above); keep
    * it honest — no max-width shrinking it, height follows ratio. */
   #grid .card img { max-width: none; height: auto; }
-  /* Pack card: the buy button had NO font/padding rule (UA ~13px
-   * default) — now a full-width 48px primary; stepper stretches too. */
+  /* Pack card: the buy button is full-width 48px here; its
+   * padding / font-size / radius live in the base rule above. The
+   * stepper stretches too. */
   .pack-card { padding: 16px; }
   #packBuyBtn {
-    display: block; width: 100%; min-height: 48px;
-    font-size: 1rem; font-weight: 700; padding: 12px 18px;
-    border-radius: 999px; cursor: pointer;
+    display: block; width: 100%; min-height: 48px; font-weight: 700;
   }
   .pack-card .add-cart-group { display: flex; width: 100%; margin-top: 12px; }
   .pack-card .add-cart-group .qty-stepper { flex: 1; justify-content: space-between; }
@@ -812,11 +903,20 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   .share-msg { font-size: 0.95rem; }
   .magnify-ctl-label { font-size: 0.95rem; }
   .char-sheet figcaption { font-size: 0.95rem; }
-  .behind .qa-line { font-size: 0.95rem; }
   /* Sticker grid captions + tap badge were 12.8–13.6px. */
   .sticker-ja { font-size: 1rem; }
   .sticker-zh { font-size: 0.875rem; }
-  .tap-badge { font-size: 0.8125rem; }
+  .tap-badge { font-size: 0.875rem; }
+  /* Touch targets that were still below the 44px thumb target or
+   * under 14px: generic .btn (~38px tall), sort-row buttons
+   * (~33px), the "Clear all" text button (~20px), the gallery
+   * delete button (28×28px), gallery captions (13.6px), and the
+   * collapsible summaries (~25px tall). */
+  .btn { min-height: 44px; }
+  .sort-row button { min-height: 44px; }
+  .text-btn { min-height: 44px; padding: 0 6px; }
+  .photo-del { width: 44px; height: 44px; }
+  .char-sheet summary, .behind summary { min-height: 44px; padding: 9px 0; }
   /* Comments: timestamps 13.1px, reply/edit buttons 13.6px and ~27px
    * tall, submit narrow and ~40px tall. */
   .comment .c-head { font-size: 0.95rem; }
@@ -851,31 +951,17 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
   .sticker-actions .add-cart-group { flex: 1 1 100%; }
   .sticker-actions .add-cart-group .qty-stepper { flex: 1; justify-content: space-between; }
   .remove-modal-box { margin: 4vh 16px; }
-  .remove-modal-keep { width: 100%; min-width: 0; min-height: 48px; }
-  .remove-modal-confirm { min-height: 44px; padding: 10px 16px; }
+  .remove-modal-confirm { width: 100%; min-width: 0; min-height: 48px; }
+  .remove-modal-keep { min-height: 44px; padding: 10px 16px; }
 
   /* --- cart drawer --- */
-  /* Checkout / clear / pack-add / draft buttons are rendered by JS
-   * with no class and had NO CSS rule (UA ~13px defaults). The
-   * checkout is the primary CTA: full-width, 48px. */
+  /* Checkout / clear go full-width here; their sizing lives in
+   * the base rules above, so desktop gets the same look without
+   * the full width. The pack-add / draft buttons need no
+   * mobile-only rule at all — the base rule covers them. */
   .cart-thumb { width: 72px; height: 72px; }
   .cart-remove { min-height: 44px; padding: 10px 8px; font-size: 0.95rem; }
-  #checkoutBtn {
-    display: block; width: 100%; min-height: 48px;
-    font-size: 1rem; font-weight: 700; padding: 12px 18px;
-    border-radius: 999px; cursor: pointer;
-    background: var(--accent); border: 1px solid var(--accent); color: #fff;
-  }
-  #clearCartBtn {
-    display: block; width: 100%; min-height: 44px; margin-top: 10px;
-    font-size: 0.95rem; padding: 10px 16px;
-    border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  }
-  [data-pack-add], [data-draft-restore], [data-draft-delete] {
-    min-height: 44px; padding: 10px 14px; font-size: 0.95rem;
-    border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  }
+  #checkoutBtn { display: block; width: 100%; }
+  #clearCartBtn { display: block; width: 100%; }
   .drawer-body .btn { min-height: 48px; }
 }
