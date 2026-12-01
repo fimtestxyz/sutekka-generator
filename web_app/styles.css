@@ -749,3 +749,133 @@ button.shared { background: var(--ok); border-color: var(--ok); color: #fff; }
 #admin input[type="text"], #admin input[type="email"], #admin input[type="password"], #admin input[type="search"], #admin select, #admin textarea { display: block; width: 100%; max-width: 420px; margin-bottom: 8px; }
 #admin label { display: block; margin-bottom: 8px; }
 #admin .comment-form { margin: 12px 0; }
+
+/* ---------- mobile type + image + full-width pass (≤719px) ---------- */
+/* 2026-12-01: phone sizing pass for home feed + set reader. Every rule
+ * in this block is inside @media (max-width: 719px) and sits last in
+ * the file, so desktop rules above are untouched and these win any
+ * same-specificity tie on phones. No artwork regenerated, no markup
+ * or behaviour changed — CSS only. */
+@media (max-width: 719px) {
+  /* Base: explicit 16px body, roomier line-height. */
+  body { font-size: 16px; line-height: 1.6; }
+
+  /* Headings: h1 clamps to a 28px floor (was 25.6px on the home intro,
+   * and the reader h1 #setTitle had NO rule at all — UA 32px default);
+   * section h2s were 17.6–20px, now a 22px floor. */
+  .intro h1, #reader h1, main.view h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.15; }
+  #reader h2, #about h2, .pack-card h2, .modal-box h2, .drawer-head h2,
+  #cartBody h2, .filter-sheet-head h2 { font-size: clamp(22px, 5.5vw, 28px); line-height: 1.25; }
+  .modal-body h3, .modal-body .col-section > h3 { font-size: 1.125rem; }
+  .modal-body h4 { font-size: 1rem; }
+
+  /* --- home feed --- */
+  .count, .feed-loading, .feed-end { font-size: 0.95rem; }
+  #grid .card h2 { font-size: 1.125rem; }
+  .card .card-meta, #grid .card-tags { font-size: 0.875rem; }
+  .strip .card h2 { font-size: 0.95rem; }
+  .crumbs { font-size: 0.95rem; }
+  .foot { font-size: 0.95rem; }
+  /* Filter controls: 44px targets, full-width inside the sheet. */
+  .lang-toggle button, .chips button { min-height: 44px; }
+  .topics button { font-size: 0.95rem; padding: 8px 14px; min-height: 44px; }
+  .filter-sheet .controls input[type="search"] { flex: 1 1 100%; min-height: 48px; }
+  .filter-sheet .lang-toggle { width: 100%; }
+  .filter-sheet .lang-toggle button { flex: 1; }
+  /* Feed card image is already width:100% stacked (rule above); keep
+   * it honest — no max-width shrinking it, height follows ratio. */
+  #grid .card img { max-width: none; height: auto; }
+  /* Pack card: the buy button had NO font/padding rule (UA ~13px
+   * default) — now a full-width 48px primary; stepper stretches too. */
+  .pack-card { padding: 16px; }
+  #packBuyBtn {
+    display: block; width: 100%; min-height: 48px;
+    font-size: 1rem; font-weight: 700; padding: 12px 18px;
+    border-radius: 999px; cursor: pointer;
+  }
+  .pack-card .add-cart-group { display: flex; width: 100%; margin-top: 12px; }
+  .pack-card .add-cart-group .qty-stepper { flex: 1; justify-content: space-between; }
+
+  /* --- set reader --- */
+  .reader-tools button { min-height: 44px; padding: 10px 14px; }
+  .reader-tools #buySetBtn, .reader-tools #columnBtn {
+    flex: 1 1 100%; min-height: 48px; font-size: 1rem; font-weight: 700;
+  }
+  .reader-tools .add-cart-group { flex: 1 1 100%; }
+  .reader-tools .add-cart-group .qty-stepper { flex: 1; justify-content: space-between; }
+  /* Steppers everywhere (reader, sticker modal, pack, cart drawer):
+   * 32px buttons were below the 44px thumb target. */
+  .qty-stepper button { min-width: 44px; height: 44px; font-size: 20px; }
+  .qty-stepper .qty-count { font-size: 1rem; min-width: 32px; }
+  .like-row button { min-height: 44px; }
+  .like-note { font-size: 0.875rem; }
+  .share-msg { font-size: 0.95rem; }
+  .magnify-ctl-label { font-size: 0.95rem; }
+  .char-sheet figcaption { font-size: 0.95rem; }
+  .behind .qa-line { font-size: 0.95rem; }
+  /* Sticker grid captions + tap badge were 12.8–13.6px. */
+  .sticker-ja { font-size: 1rem; }
+  .sticker-zh { font-size: 0.875rem; }
+  .tap-badge { font-size: 0.8125rem; }
+  /* Comments: timestamps 13.1px, reply/edit buttons 13.6px and ~27px
+   * tall, submit narrow and ~40px tall. */
+  .comment .c-head { font-size: 0.95rem; }
+  .comment .c-time { font-size: 0.875rem; }
+  .c-actions button, .reply-hint button, .c-edit button {
+    min-height: 44px; padding: 10px 14px; font-size: 0.95rem;
+  }
+  .comment-form input[type="text"] { min-height: 48px; }
+  .comment-form button { width: 100%; align-self: stretch; min-height: 48px; font-size: 1rem; }
+  /* Prev/next: long set titles squeezed one link per line with a
+   * ~24px tap height — wrap, and give each link a 44px target. */
+  .prevnext { flex-wrap: wrap; gap: 10px; }
+  .prevnext a { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* --- modals (column / sticker / image / remove) --- */
+  /* The modal box had margin: 7vh auto with no side margin, so on a
+   * 360px phone it touched both screen edges. 12px sides + roomier
+   * close target now. */
+  .modal-box { margin: 4vh 12px; max-height: 90vh; padding: 20px 16px 24px; }
+  .modal-box h2 { margin-right: 44px; }
+  .modal-close {
+    width: 44px; height: 44px; padding: 0; top: 8px; right: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-nav { width: 44px; height: 44px; }
+  .modal-body { font-size: 1rem; line-height: 1.6; }
+  .modal-body .col-section { padding: 12px 14px; }
+  .modal-body .col-kicker, .modal-body .col-tag { font-size: 0.875rem; }
+  .modal-body table.col-table { font-size: 0.95rem; }
+  .sticker-modal-img { max-width: 100%; }
+  .sticker-actions button { min-height: 44px; }
+  .sticker-actions .add-cart-group { flex: 1 1 100%; }
+  .sticker-actions .add-cart-group .qty-stepper { flex: 1; justify-content: space-between; }
+  .remove-modal-box { margin: 4vh 16px; }
+  .remove-modal-keep { width: 100%; min-width: 0; min-height: 48px; }
+  .remove-modal-confirm { min-height: 44px; padding: 10px 16px; }
+
+  /* --- cart drawer --- */
+  /* Checkout / clear / pack-add / draft buttons are rendered by JS
+   * with no class and had NO CSS rule (UA ~13px defaults). The
+   * checkout is the primary CTA: full-width, 48px. */
+  .cart-thumb { width: 72px; height: 72px; }
+  .cart-remove { min-height: 44px; padding: 10px 8px; font-size: 0.95rem; }
+  #checkoutBtn {
+    display: block; width: 100%; min-height: 48px;
+    font-size: 1rem; font-weight: 700; padding: 12px 18px;
+    border-radius: 999px; cursor: pointer;
+    background: var(--accent); border: 1px solid var(--accent); color: #fff;
+  }
+  #clearCartBtn {
+    display: block; width: 100%; min-height: 44px; margin-top: 10px;
+    font-size: 0.95rem; padding: 10px 16px;
+    border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  [data-pack-add], [data-draft-restore], [data-draft-delete] {
+    min-height: 44px; padding: 10px 14px; font-size: 0.95rem;
+    border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .drawer-body .btn { min-height: 48px; }
+}
