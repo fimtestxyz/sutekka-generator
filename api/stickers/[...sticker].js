@@ -10,6 +10,7 @@
 //   GET / POST /api/stickers/<id>/like
 //   GET / POST /api/stickers/<id>/comments
 //   GET /api/stickers/counts?ids=<comma-separated, max 50>
+//   GET /api/stickers/mine?ids=<comma-separated, max 50>
 "use strict";
 
 const { sendJson } = require("../_lib/http");
@@ -17,6 +18,7 @@ const { getPathSegments } = require("../_lib/http");
 const likeHandler = require("../_lib/sticker-like");
 const commentsHandler = require("../_lib/sticker-comments");
 const countsHandler = require("../_lib/sticker-counts");
+const mineHandler = require("../_lib/sticker-mine");
 
 /**
  * @param {import("http").IncomingMessage} req
@@ -30,9 +32,14 @@ async function stickerRouter(req, res, deps = {}) {
     const route = segments[3] || "";
     // Batch counts live on the bare /api/stickers/counts path (no
     // fourth segment): "counts" is not a sticker id, and no set or
-    // sticker slug is ever "counts".
+    // sticker slug is ever "counts". Same for "mine", the batch
+    // liked-flags endpoint (see sticker-mine.js).
     if (segments[2] === "counts" && !route) {
       await countsHandler(req, res, deps);
+      return;
+    }
+    if (segments[2] === "mine" && !route) {
+      await mineHandler(req, res, deps);
       return;
     }
     if (route === "like") {

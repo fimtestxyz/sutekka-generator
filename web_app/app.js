@@ -666,13 +666,24 @@
   }
 
   /* ---------- batch like counts (feed cards + sticker grid) ---------- */
-  // One GET /api/stickers/counts?ids=... covers every visible card
-  // and grid tile, instead of one request per card. The counts are
-  // a progressive enhancement: while they load (or when the fetch
-  // fails) the chips stay hidden — no fake 0, no crash, the page
-  // renders exactly as it did before counts existed. A zero-like
-  // set stays hidden too (only a count of 1+ paints a chip); the
-  // set page's own "No likes yet" line is unchanged.
+  // Two calls cover every visible card and grid tile, instead of
+  // one request per card — and the two halves split by privacy:
+  //   GET /api/stickers/counts?ids=... — PUBLIC counts only,
+  //     plain numbers, fetched credentialless (credentials:
+  //     'omit') with no cache:'no-store', so the Vercel edge
+  //     serves it from its 60s cache. No liked flag, no user data.
+  //   GET /api/stickers/mine?ids=... — signed-in ONLY, with
+  //     same-origin credentials and cache:'no-store', returning
+  //     just the caller's liked flags. It repaints the chips the
+  //     counts call already painted; a counts-only paint must
+  //     never clobber a known liked=true, so it reads liked from
+  //     the localStorage cache until mine answers.
+  // The counts are a progressive enhancement: while they load (or
+  // when a fetch fails) the chips stay hidden — no fake 0, no
+  // crash, the page renders exactly as it did before counts
+  // existed. A zero-like set stays hidden too (only a count of 1+
+  // paints a chip); the set page's own "No likes yet" line is
+  // unchanged.
   // Debounced: renderGrid() re-renders per keystroke while typing,
   // so the fetch waits until the grid settles. One fetch at a time;
   // a refresh asked for mid-flight runs once the flight lands.
@@ -720,7 +731,13 @@
     ids = ids.filter(function (id, i, arr) { return id && arr.indexOf(id) === i; }).slice(0, 50);
     if (!ids.length) return;
     likeCountsInflight = true;
-    fetch('/api/stickers/counts?ids=' + ids.map(encodeURIComponent).join(','), { credentials: 'same-origin', cache: 'no-store' })
+    var query = '?ids=' + ids.map(encodeURIComponent).join(',');
+    // Public counts: credentialless and edge-cacheable — no
+    // credentials (fetch defaults to same-origin, so 'omit' is
+    // explicit) and no cache:'no-store', so the edge serves its
+    // 60s cache. The response is plain numbers; liked comes from
+    // the localStorage cache until the mine call below answers.
+    var countsPromise = fetch('/api/stickers/counts' + query, { credentials: 'omit' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         // No dicts yet: t() would write the raw key into the chip.
@@ -731,23 +748,55 @@
         var cachedCounts = lsGet(LS_LIKE_COUNTS_KEY);
         var cachedLiked = lsGet(LS_LIKED_KEY);
         cards.forEach(function (card) {
-          var entry = counts[card.getAttribute('data-like-slug')];
-          if (!entry) return;
-          paintLikeCount(card.querySelector('.card-likes'), entry.likes, entry.liked);
-          cachedCounts[card.getAttribute('data-like-slug')] = entry.likes;
-          if (entry.liked) cachedLiked[card.getAttribute('data-like-slug')] = true;
+          var slug = card.getAttribute('data-like-slug');
+          var count = counts[slug];
+          if (typeof count !== 'number') return;
+          paintLikeCount(card.querySelector('.card-likes'), count, cachedLiked[slug]);
+          cachedCounts[slug] = count;
         });
         cells.forEach(function (cell) {
-          var entry = counts[cell.getAttribute('data-like-id')];
-          if (!entry) return;
-          paintLikeCount(cell.querySelector('.cell-likes'), entry.likes, entry.liked);
-          cachedCounts[cell.getAttribute('data-like-id')] = entry.likes;
-          if (entry.liked) cachedLiked[cell.getAttribute('data-like-id')] = true;
+          var id = cell.getAttribute('data-like-id');
+          var count = counts[id];
+          if (typeof count !== 'number') return;
+          paintLikeCount(cell.querySelector('.cell-likes'), count, cachedLiked[id]);
+          cachedCounts[id] = count;
         });
         lsSet(LS_LIKE_COUNTS_KEY, cachedCounts);
-        lsSet(LS_LIKED_KEY, cachedLiked);
       })
-      .catch(function () { /* fail-open: chips stay hidden, page renders */ })
+      .catch(function () { /* fail-open: chips stay hidden, page renders */ });
+    // Liked flags: signed-in only, private, never cached. Fires in
+    // parallel with counts and repaints each chip with the flag
+    // once it lands, using the count the counts call cached (or 0
+    // — the chip stays hidden until counts arrive, same as before
+    // counts existed). Signed out: no call at all.
+    var minePromise = Promise.resolve();
+    if (state.session) {
+      minePromise = fetch('/api/stickers/mine' + query, { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (d) {
+          if (!d || !d.liked || !dictsReady()) return;
+          var liked = d.liked;
+          var cachedCounts = lsGet(LS_LIKE_COUNTS_KEY);
+          var cachedLiked = lsGet(LS_LIKED_KEY);
+          cards.forEach(function (card) {
+            var slug = card.getAttribute('data-like-slug');
+            if (typeof liked[slug] !== 'boolean') return;
+            // Mine is authoritative for the visible ids: a false
+            // clears a stale cached true, a true sets it.
+            if (liked[slug]) cachedLiked[slug] = true; else delete cachedLiked[slug];
+            paintLikeCount(card.querySelector('.card-likes'), cachedCounts[slug] || 0, liked[slug]);
+          });
+          cells.forEach(function (cell) {
+            var id = cell.getAttribute('data-like-id');
+            if (typeof liked[id] !== 'boolean') return;
+            if (liked[id]) cachedLiked[id] = true; else delete cachedLiked[id];
+            paintLikeCount(cell.querySelector('.cell-likes'), cachedCounts[id] || 0, liked[id]);
+          });
+          lsSet(LS_LIKED_KEY, cachedLiked);
+        })
+        .catch(function () { /* fail-open: cached liked flags stand */ });
+    }
+    Promise.all([countsPromise, minePromise])
       .then(function () {
         likeCountsInflight = false;
         if (likeCountsPending) { likeCountsPending = false; scheduleLikeCountsRefresh(); }

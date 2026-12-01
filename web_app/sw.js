@@ -19,6 +19,9 @@
  * serve (e.g. a new app.js with a different data shape).
  *
  * /api/* is never cached: likes and comments are live data.
+ * (The public counts endpoint carries its own edge Cache-Control
+ * header — the worker still bypasses it, so the SW layer never
+ * serves a stale count.)
  *
  * Cross-origin requests are ignored entirely (see the fetch
  * handler): the shared navbar assets from gobblemon.com
@@ -33,8 +36,8 @@
  * and config.json carry ?v=12 the same way (DATA_V=12 in app.js):
  * the app fetches them versioned, so the precache must match.
  */
-var CACHE = 'sticker-showcase-v61';
-var CORE = ['/', '/index.html', '/app.js?v=64', '/styles.css?v=51', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=5', '/data/i18n/zh.json?v=5', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
+var CACHE = 'sticker-showcase-v62';
+var CORE = ['/', '/index.html', '/app.js?v=65', '/styles.css?v=51', '/data/index.json?v=12', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=5', '/data/i18n/zh.json?v=5', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {
