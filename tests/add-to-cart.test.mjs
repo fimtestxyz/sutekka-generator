@@ -110,6 +110,13 @@ function makeDocument() {
     createElement() {
       return makeElement();
     },
+    // app.js focusIfVisible() guards focus restore with
+    // document.contains(el); the stub has no layout, so every
+    // stub element counts as contained (focusIfVisible still
+    // returns false: stub elements have no getClientRects).
+    contains() {
+      return true;
+    },
     addEventListener(t, fn) {
       (handlers[t] = handlers[t] || []).push(fn);
     },
@@ -172,10 +179,13 @@ function boot({ session = true, settings = {}, hash = "#/", indexSets = [], seed
     let status = 200;
     let data = {};
     if (url.startsWith("data/index.json")) data = { sets: indexSets };
-    else if (url === "data/series.json") data = { batches: [] };
-    else if (url === "data/config.json") data = {};
-    else if (url === "data/i18n/en.json") data = I18N_EN;
-    else if (url === "data/i18n/zh.json") data = I18N_ZH;
+    // Version-tolerant: the app fetches data files with ?v= (DATA_V /
+    // I18N_V), so exact matches serve {} and every t() falls back
+    // to its raw key.
+    else if (url.startsWith("data/series.json")) data = { batches: [] };
+    else if (url.startsWith("data/config.json")) data = {};
+    else if (url.startsWith("data/i18n/en.json")) data = I18N_EN;
+    else if (url.startsWith("data/i18n/zh.json")) data = I18N_ZH;
     else if (url.startsWith("data/payment-links.json")) data = LINKS;
     else if (url === "/api/auth/session") data = session ? { user: { id: "u1", name: "Test", email: "t@example.com" } } : {};
     else if (url === "/api/settings") data = settings;
@@ -194,12 +204,38 @@ function boot({ session = true, settings = {}, hash = "#/", indexSets = [], seed
     return { ok: status >= 200 && status < 300, status, json: async () => data };
   }
 
+  // The cart badge lives in the shared hub nav now (window.GobbleNav),
+  // not in host DOM — the app calls setCartCount and returns early
+  // without a nav. Stub the nav surface the app calls and mirror its
+  // display rule (text = count, hidden at 0) onto the stub's
+  // #cartCount node, so the existing badge() assertions keep working.
+  const navStub = {
+    init() {},
+    setSession() {},
+    setLang() {},
+    setActive() {},
+    setBadges() {},
+    setCartCount(n) {
+      const el = doc.getElementById("cartCount");
+      el.textContent = String(Math.max(0, n | 0));
+      el.hidden = !(n > 0);
+    },
+  };
+
   const winHandlers = {};
   const sandbox = {
     console,
     setTimeout,
     clearTimeout,
-    setInterval,
+    // The app starts a recurring visibility refresh at boot; a plain
+    // setInterval would keep the test process alive forever. Unref it
+    // so the file exits once the tests finish (the interval ticks
+    // every 60s, so it never fires inside a test run anyway).
+    setInterval(fn, ms, ...args) {
+      const t = setInterval(fn, ms, ...args);
+      if (t && typeof t.unref === "function") t.unref();
+      return t;
+    },
     clearInterval,
     Promise,
     Date,
@@ -224,6 +260,7 @@ function boot({ session = true, settings = {}, hash = "#/", indexSets = [], seed
     isNaN,
     isFinite,
     document: doc,
+    GobbleNav: navStub,
     localStorage: storage,
     location: { hash, href: "https://sutekka.gobblemon.com/" + hash },
     navigator: {},

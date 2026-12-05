@@ -100,6 +100,13 @@ function makeDocument() {
     createElement() {
       return makeElement();
     },
+    // app.js focusIfVisible() guards focus restore with
+    // document.contains(el); the stub has no layout, so every
+    // stub element counts as contained (focusIfVisible still
+    // returns false: stub elements have no getClientRects).
+    contains() {
+      return true;
+    },
     addEventListener(t, fn) {
       (handlers[t] = handlers[t] || []).push(fn);
     },
@@ -139,8 +146,10 @@ function boot({ session = true, bookmarks = [], hash = "#/", indexSets = [], see
     calls.push({ url, method, body: opts.body || null });
     let data = {};
     if (url.startsWith("data/index.json")) data = { sets: indexSets };
-    else if (url === "data/series.json") data = { batches: [] };
-    else if (url === "data/config.json") data = {};
+    // Version-tolerant: the app fetches data files with ?v= (DATA_V),
+    // so exact matches serve {}.
+    else if (url.startsWith("data/series.json")) data = { batches: [] };
+    else if (url.startsWith("data/config.json")) data = {};
     else if (url.startsWith("data/payment-links.json")) data = { singles: {}, sets: {}, pack: { stickers: [] } };
     else if (url === "/api/auth/session") data = session ? { user: { id: "u1", name: "Test", email: "t@example.com" } } : {};
     else if (url === "/api/settings") data = {};
@@ -168,12 +177,47 @@ function boot({ session = true, bookmarks = [], hash = "#/", indexSets = [], see
     return { ok: true, status: 200, json: async () => data };
   }
 
+  // The Bookmarks/Collections badges live in the shared hub nav now
+  // (window.GobbleNav), not in host DOM — the app calls setBadges and
+  // returns early without a nav. Stub the nav surface the app calls
+  // and mirror its display rule (text = count, hidden at 0) onto the
+  // stub's #bookmarksCount/#collectionsCount nodes, so the existing
+  // badge() assertions keep working.
+  const navStub = {
+    init() {},
+    setSession() {},
+    setLang() {},
+    setActive() {},
+    setCartCount() {},
+    setBadges(map) {
+      map = map || {};
+      if (map.bookmarks != null) {
+        const b = doc.getElementById("bookmarksCount");
+        b.textContent = String(map.bookmarks);
+        b.hidden = !(map.bookmarks > 0);
+      }
+      if (map.collections != null) {
+        const c = doc.getElementById("collectionsCount");
+        c.textContent = String(map.collections);
+        c.hidden = !(map.collections > 0);
+      }
+    },
+  };
+
   const winHandlers = {};
   const sandbox = {
     console,
     setTimeout,
     clearTimeout,
-    setInterval,
+    // The app starts a recurring visibility refresh at boot; a plain
+    // setInterval would keep the test process alive forever. Unref it
+    // so the file exits once the tests finish (the interval ticks
+    // every 60s, so it never fires inside a test run anyway).
+    setInterval(fn, ms, ...args) {
+      const t = setInterval(fn, ms, ...args);
+      if (t && typeof t.unref === "function") t.unref();
+      return t;
+    },
     clearInterval,
     Promise,
     Date,
@@ -198,6 +242,7 @@ function boot({ session = true, bookmarks = [], hash = "#/", indexSets = [], see
     isNaN,
     isFinite,
     document: doc,
+    GobbleNav: navStub,
     localStorage: storage,
     location: { hash, href: "https://sutekka.gobblemon.com/" + hash },
     navigator: {},
