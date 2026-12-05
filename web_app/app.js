@@ -1243,24 +1243,7 @@
       (cards
         ? '<p class="clear-row"><button type="button" class="text-btn" data-clear-saved="bookmarks">' + t('saved.clearBookmarks') + '</button></p><div class="grid">' + cards + '</div>'
         : '<div class="empty-saved">' +
-        '<svg class="empty-art" viewBox="0 0 220 180" role="img" aria-label="' + t('saved.emptyBookmarksArtAria') + '">' +
-        '<path d="M46,44 L48.5,49.5 L54,52 L48.5,54.5 L46,60 L43.5,54.5 L38,52 L43.5,49.5 Z" fill="#f5c542"/>' +
-        '<path d="M178,38 L180,43 L185,45 L180,47 L178,52 L176,47 L171,45 L176,43 Z" fill="#f5c542"/>' +
-        '<ellipse cx="88" cy="16" rx="10" ry="22" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(-14 88 16)"/>' +
-        '<ellipse cx="88" cy="18" rx="4.5" ry="15" fill="#f7b8c4" transform="rotate(-14 88 18)"/>' +
-        '<ellipse cx="132" cy="20" rx="10" ry="20" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(22 132 20)"/>' +
-        '<ellipse cx="132" cy="22" rx="4.5" ry="14" fill="#f7b8c4" transform="rotate(22 132 22)"/>' +
-        '<path d="M72,22 L148,22 L148,152 L110,128 L72,152 Z" fill="#b3402a" stroke="#2b2620" stroke-width="4" stroke-linejoin="round"/>' +
-        '<circle cx="98" cy="72" r="9" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<circle cx="122" cy="72" r="9" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<line x1="107" y1="72" x2="113" y2="72" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M93,74 Q98,67 103,74" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M117,74 Q122,67 127,74" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="91" cy="84" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<ellipse cx="129" cy="84" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<path d="M106,90 Q110,93 114,90" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M110,106 L112.5,111.5 L118,114 L112.5,116.5 L110,122 L107.5,116.5 L102,114 L107.5,111.5 Z" fill="#f5c542"/>' +
-        '</svg>' +
+        '<img class="empty-art empty-head" src="heads/head-crown.svg" alt="' + t('saved.emptyBookmarksArtAria') + '">' +
         '<p class="empty-title">' + t('saved.emptyBookmarksTitle') + '</p>' +
         '<p class="empty-text">' + t('saved.emptyBookmarksText') + '</p>' +
         '<p class="empty-hint">' + t('saved.emptyBookmarksHint') + '</p>' +
@@ -1282,29 +1265,7 @@
       (cards
         ? '<p class="clear-row"><button type="button" class="text-btn" data-clear-saved="collections">' + t('saved.clearCollections') + '</button></p><div class="grid">' + cards + '</div>'
         : '<div class="empty-saved">' +
-        '<svg class="empty-art" viewBox="0 0 220 180" role="img" aria-label="' + t('saved.emptyCollectionsArtAria') + '">' +
-        '<path d="M40,50 L42.5,55.5 L48,58 L42.5,60.5 L40,66 L37.5,60.5 L32,58 L37.5,55.5 Z" fill="#f5c542"/>' +
-        '<path d="M186,44 L188,49 L193,51 L188,53 L186,58 L184,53 L179,51 L184,49 Z" fill="#f5c542"/>' +
-        '<rect x="48" y="42" width="124" height="88" rx="8" fill="#f5c542" stroke="#2b2620" stroke-width="4"/>' +
-        '<ellipse cx="88" cy="34" rx="10" ry="22" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(-14 88 34)"/>' +
-        '<ellipse cx="88" cy="36" rx="4.5" ry="15" fill="#f7b8c4" transform="rotate(-14 88 36)"/>' +
-        '<ellipse cx="132" cy="40" rx="10" ry="20" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(22 132 40)"/>' +
-        '<ellipse cx="132" cy="42" rx="4.5" ry="14" fill="#f7b8c4" transform="rotate(22 132 42)"/>' +
-        '<circle cx="110" cy="50" r="28" fill="#fff" stroke="#2b2620" stroke-width="4"/>' +
-        '<circle cx="98" cy="52" r="8" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<circle cx="122" cy="52" r="8" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<line x1="106" y1="52" x2="114" y2="52" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M93,54 Q98,47 103,54" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M117,54 Q122,47 127,54" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="91" cy="60" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<ellipse cx="129" cy="60" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<path d="M106,64 Q110,67 114,64" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<g transform="translate(152,64) rotate(-14)">' +
-        '<rect x="-13" y="-14" width="26" height="28" rx="4" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<path d="M0,-8 L2,-2 L8,0 L2,2 L0,8 L-2,2 L-8,0 L-2,-2 Z" fill="#f5c542"/>' +
-        '</g>' +
-        '<path d="M48,72 L172,72 L166,140 Q166,144 162,144 L58,144 Q54,144 54,140 Z" fill="#eab543" stroke="#2b2620" stroke-width="4" stroke-linejoin="round"/>' +
-        '</svg>' +
+        '<img class="empty-art empty-head" src="heads/head-chef.svg" alt="' + t('saved.emptyCollectionsArtAria') + '">' +
         '<p class="empty-title">' + t('saved.emptyCollectionsTitle') + '</p>' +
         '<p class="empty-text">' + t('saved.emptyCollectionsText') + '</p>' +
         '<p class="empty-hint">' + t('saved.emptyCollectionsHint') + '</p>' +
@@ -1445,26 +1406,7 @@
     var msgHtml = '<p id="photoMsg" class="comment-msg" aria-live="polite"></p>';
     if (!photos.length) {
       body.innerHTML = msgHtml + '<div class="empty-saved">' +
-        '<svg class="empty-art" viewBox="0 0 220 180" role="img" aria-label="' + t('gallery.emptyArtAria') + '">' +
-        '<path d="M36,44 L38.5,49.5 L44,52 L38.5,54.5 L36,60 L33.5,54.5 L28,52 L33.5,49.5 Z" fill="#f5c542"/>' +
-        '<path d="M186,102 L188,107 L193,109 L188,111 L186,116 L184,111 L179,109 L184,107 Z" fill="#f5c542"/>' +
-        '<ellipse cx="92" cy="28" rx="8" ry="20" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(-14 92 28)"/>' +
-        '<ellipse cx="92" cy="30" rx="3.5" ry="12" fill="#f7b8c4" transform="rotate(-14 92 30)"/>' +
-        '<ellipse cx="128" cy="32" rx="8" ry="18" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(20 128 32)"/>' +
-        '<ellipse cx="128" cy="34" rx="3.5" ry="11" fill="#f7b8c4" transform="rotate(20 128 34)"/>' +
-        '<rect x="45" y="30" width="130" height="110" rx="10" fill="#fff" stroke="#2b2620" stroke-width="4"/>' +
-        '<rect x="57" y="42" width="106" height="86" rx="4" fill="#f6e8e4"/>' +
-        '<circle cx="110" cy="88" r="24" fill="#fff" stroke="#2b2620" stroke-width="4"/>' +
-        '<circle cx="100" cy="86" r="7" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<circle cx="120" cy="86" r="7" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<line x1="107" y1="86" x2="113" y2="86" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M95,88 Q100,81 105,88" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M115,88 Q120,81 125,88" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="94" cy="94" rx="3.5" ry="2" fill="#f7b8c4"/>' +
-        '<ellipse cx="126" cy="94" rx="3.5" ry="2" fill="#f7b8c4"/>' +
-        '<path d="M106,98 Q110,101 114,98" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M166,32 L168,38 L174,40 L168,42 L166,48 L164,42 L158,40 L164,38 Z" fill="#f5c542"/>' +
-        '</svg>' +
+        '<img class="empty-art empty-head" src="heads/head-sailor.svg" alt="' + t('gallery.emptyArtAria') + '">' +
         '<p class="empty-title">' + t('gallery.emptyTitle') + '</p>' +
         '<p class="empty-text">' + t('gallery.emptyText') + '</p>' +
         '<p class="empty-hint">' + t('gallery.emptyHint') + '</p>' +
@@ -2932,30 +2874,7 @@
     var html = '';
     if (!items.length) {
       html += '<div class="empty-cart">' +
-        '<svg class="empty-art" viewBox="0 0 220 180" role="img" aria-label="' + t('cart.emptyArtAria') + '">' +
-        '<path d="M48,34 L50.5,39.5 L56,42 L50.5,44.5 L48,50 L45.5,44.5 L40,42 L45.5,39.5 Z" fill="#f5c542"/>' +
-        '<path d="M176,30 L178,35 L183,37 L178,39 L176,44 L174,39 L169,37 L174,35 Z" fill="#f5c542"/>' +
-        '<ellipse cx="88" cy="32" rx="10" ry="24" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(-14 88 32)"/>' +
-        '<ellipse cx="88" cy="34" rx="4.5" ry="16" fill="#f7b8c4" transform="rotate(-14 88 34)"/>' +
-        '<ellipse cx="134" cy="38" rx="10" ry="22" fill="#fff" stroke="#2b2620" stroke-width="4" transform="rotate(24 134 38)"/>' +
-        '<ellipse cx="134" cy="40" rx="4.5" ry="15" fill="#f7b8c4" transform="rotate(24 134 40)"/>' +
-        '<circle cx="110" cy="60" r="30" fill="#fff" stroke="#2b2620" stroke-width="4"/>' +
-        '<circle cx="98" cy="56" r="8" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<circle cx="122" cy="56" r="8" fill="#fff" stroke="#2b2620" stroke-width="3"/>' +
-        '<line x1="106" y1="56" x2="114" y2="56" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M93,58 Q98,51 103,58" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M117,58 Q122,51 127,58" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="91" cy="64" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<ellipse cx="129" cy="64" rx="4" ry="2.5" fill="#f7b8c4"/>' +
-        '<path d="M106,66 Q110,69 114,66" fill="none" stroke="#2b2620" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M60,70 L160,70 L154,160 Q154,164 150,164 L70,164 Q66,164 66,160 Z" fill="#f6ecd7" stroke="#2b2620" stroke-width="4" stroke-linejoin="round"/>' +
-        '<line x1="63" y1="86" x2="157" y2="86" stroke="#2b2620" stroke-width="3" stroke-dasharray="6 5" opacity="0.45"/>' +
-        '<g transform="translate(150,28) rotate(20)">' +
-        '<rect x="-5" y="-12" width="10" height="12" rx="2" fill="#f08080" stroke="#2b2620" stroke-width="3"/>' +
-        '<rect x="-5" y="0" width="10" height="52" fill="#f5c542" stroke="#2b2620" stroke-width="3"/>' +
-        '<polygon points="0,64 -5,52 5,52" fill="#f6e3c5" stroke="#2b2620" stroke-width="3" stroke-linejoin="round"/>' +
-        '<polygon points="0,64 -2,58 2,58" fill="#2b2620"/>' +
-        '</g></svg>' +
+        '<img class="empty-art empty-head" src="heads/head-wizard.svg" alt="' + t('cart.emptyArtAria') + '">' +
         '<p class="empty-title">' + t('cart.emptyTitle') + '</p>' +
         '<p class="empty-text">' + t('cart.emptyText') + '</p>' +
         '<p class="empty-hint">' + t('cart.emptyHint') + '</p>' +

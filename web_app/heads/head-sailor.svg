@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -18 213 213" width="200" height="200" role="img" aria-label="Gobblemon Sailor head">
+<g>
+  <path xmlns="http://www.w3.org/2000/svg" d="M100,32 C138,32 166,64 166,102 C166,140 140,166 100,166 C60,166 34,140 34,102 C34,64 62,32 100,32 Z" fill="#f6e7cf" stroke="#3a3129" stroke-width="5" stroke-linejoin="round" />
+  <path d="M48,78 C48,54 68,42 100,42 C132,42 152,54 152,78 L152,84 Q100,72 48,84 Z" fill="#ffffff" stroke="#3a3129" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M48,70 Q100,60 152,70 L152,78 Q100,68 48,78 Z" fill="#6aa9d8" stroke="#3a3129" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse xmlns="http://www.w3.org/2000/svg" cx="77" cy="97" rx="6.5" ry="8.5" fill="#3a3129" />
+  <ellipse xmlns="http://www.w3.org/2000/svg" cx="123" cy="97" rx="6.5" ry="8.5" fill="#3a3129" />
+  <circle xmlns="http://www.w3.org/2000/svg" cx="79.5" cy="93.5" r="2.2" fill="#ffffff" />
+  <circle xmlns="http://www.w3.org/2000/svg" cx="125.5" cy="93.5" r="2.2" fill="#ffffff" />
+  <clipPath xmlns="http://www.w3.org/2000/svg" id="mouth-head-sailor"><path d="M85,112 Q100,140 115,112 Z" /></clipPath>
+  <path xmlns="http://www.w3.org/2000/svg" d="M85,112 Q100,140 115,112 Z" fill="#d94f3d" />
+  <ellipse xmlns="http://www.w3.org/2000/svg" cx="100" cy="126" rx="8" ry="4.5" fill="#f28b82" clip-path="url(#mouth-head-sailor)" />
+  <ellipse xmlns="http://www.w3.org/2000/svg" cx="57" cy="112" rx="9" ry="5.5" transform="rotate(-12 57 112)" fill="#f2a9a0" opacity="0.85" />
+  <ellipse xmlns="http://www.w3.org/2000/svg" cx="143" cy="112" rx="9" ry="5.5" transform="rotate(12 143 112)" fill="#f2a9a0" opacity="0.85" />
+</g>
+</svg>

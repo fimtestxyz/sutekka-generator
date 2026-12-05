@@ -765,6 +765,7 @@ button.add-cart-label:hover { color: var(--text-red); }
 /* Empty cart: Lili peeking out of an empty bag, gently bobbing. */
 .empty-cart { text-align: center; padding: 28px 8px 8px; }
 .empty-art { width: 180px; height: auto; margin: 0 auto 6px; animation: empty-bob 2.4s ease-in-out infinite; }
+.empty-head { width: 160px; display: block; }
 @keyframes empty-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .empty-art { animation: none; } }
 .empty-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 6px; }
