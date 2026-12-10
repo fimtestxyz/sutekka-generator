@@ -423,8 +423,8 @@ SITE_INTRO = (
     "the Editorial Thinker verifies the facts against named sources, the "
     "Sticker Scriptwriter finds the angle and writes one point per sticker "
     "with a Japanese reaction line, and the Master Illustrator draws it. "
-    "A set is published only with a QA score of 7/10 or higher; the score "
-    "is shown on the set page. Claims that are reported but unconfirmed are "
+    "Every set is fact-checked before it is published. Claims that are "
+    "reported but unconfirmed are "
     "labelled as such — a picture never states an unconfirmed claim as fact."
 )
 
@@ -456,7 +456,6 @@ def llms_full_text(records):
         lines += [f"## {r['title']}", "",
                   f"- Set page: {SITE_URL}/share/{r['slug']}/",
                   f"- Reader: {SITE_URL}/#/set/{r['slug']}",
-                  f"- QA score: {r['qa']}/10",
                   f"- Tags: {', '.join(r['tags'])}"]
         if r.get("cast"):
             lines.append(f"- Characters: {r['cast']}")
@@ -510,6 +509,7 @@ def share_page_html(record):
     og_height = record.get("og_height", OG_HEIGHT)
     reader_url = f"/#/set/{slug}"
     lang = "zh-CN" if record["lang"] == "zh" else "en"
+    og_locale = "zh_CN" if record["lang"] == "zh" else "en_US"
     published = f"{record['date']}T00:00:00+08:00"
     json_ld = share_page_json_ld(record)
     # Body content for crawlers (humans are redirected by the script
@@ -528,7 +528,7 @@ def share_page_html(record):
     # JS-only redirect on purpose: no meta refresh, so crawlers stay
     # on this page and read the tags above instead of following away.
     return f"""<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -542,13 +542,16 @@ def share_page_html(record):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="{og_height}">
 <meta property="og:url" content="{share_url}">
-<meta property="og:locale" content="{lang}">
+<meta property="og:locale" content="{og_locale}">
+<meta property="og:image:alt" content="{esc_hook}">
 <meta property="article:published_time" content="{published}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{esc_hook}">
 <meta name="twitter:description" content="{esc_desc}">
 <meta name="twitter:image" content="{og_image}">
 <link rel="canonical" href="{share_url}">
+<link rel="icon" type="image/png" href="/brand/logo/logo-g.png">
+<link rel="apple-touch-icon" href="/brand/logo/logo-g.png">
 <script type="application/ld+json">
 {json_ld}
 </script>
