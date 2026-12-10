@@ -1,6 +1,6 @@
 # Sticker Showcase
 
-> Sticker Showcase turns current-affairs columns into sticker sets. One sticker, one point. Every set starts from a researched column: the Editorial Thinker verifies the facts against named sources, the Sticker Scriptwriter finds the angle and writes one point per sticker with a Japanese reaction line, and the Master Illustrator draws it. A set is published only with a QA score of 7/10 or higher; the score is shown on the set page. Claims that are reported but unconfirmed are labelled as such — a picture never states an unconfirmed claim as fact.
+> Sticker Showcase turns current-affairs columns into sticker sets. One sticker, one point. Every set starts from a researched column: the Editorial Thinker verifies the facts against named sources, the Sticker Scriptwriter finds the angle and writes one point per sticker with a Japanese reaction line, and the Master Illustrator draws it. Every set is fact-checked before it is published. Claims that are reported but unconfirmed are labelled as such — a picture never states an unconfirmed claim as fact.
 
 ## Sets
 

@@ -1,12 +1,11 @@
 # Sticker Showcase — full content
 
-> Sticker Showcase turns current-affairs columns into sticker sets. One sticker, one point. Every set starts from a researched column: the Editorial Thinker verifies the facts against named sources, the Sticker Scriptwriter finds the angle and writes one point per sticker with a Japanese reaction line, and the Master Illustrator draws it. A set is published only with a QA score of 7/10 or higher; the score is shown on the set page. Claims that are reported but unconfirmed are labelled as such — a picture never states an unconfirmed claim as fact.
+> Sticker Showcase turns current-affairs columns into sticker sets. One sticker, one point. Every set starts from a researched column: the Editorial Thinker verifies the facts against named sources, the Sticker Scriptwriter finds the angle and writes one point per sticker with a Japanese reaction line, and the Master Illustrator draws it. Every set is fact-checked before it is published. Claims that are reported but unconfirmed are labelled as such — a picture never states an unconfirmed claim as fact.
 
 ## 《1700万行代码与一个玩笑：AI“证明”黎曼猜想的罗生门》
 
 - Set page: https://sutekka.gobblemon.com/share/riemann-rashomon/
 - Reader: https://sutekka.gobblemon.com/#/set/riemann-rashomon
-- QA score: 8.3/10
 - Tags: 数学, 黎曼猜想, 罗生门, AI证明, Lean
 - Characters: 黎黎（白兔子，圆眼镜，大黄铅笔）、糊糊（青蛙，放大镜）、 团团（灰猫头鹰，红围巾）
 
@@ -127,7 +126,6 @@ Tags: 黎曼猜想, 罗生门, AI证明, Lean
 
 - Set page: https://sutekka.gobblemon.com/share/kakeya-wang-hong/
 - Reader: https://sutekka.gobblemon.com/#/set/kakeya-wang-hong
-- QA score: 8.6/10
 - Tags: 数学, 挂谷猜想, 王虹, 菲尔兹奖, AI验证
 - Characters: 黎黎（白兔子，圆眼镜，大黄铅笔）、糊糊（青蛙，放大镜）、 团团（灰猫头鹰，红围巾）
 
@@ -284,7 +282,6 @@ Tags: 挂谷猜想, 王虹, 菲尔兹奖, AI验证, 数学
 
 - Set page: https://sutekka.gobblemon.com/share/deng-yu-hilbert-sixth/
 - Reader: https://sutekka.gobblemon.com/#/set/deng-yu-hilbert-sixth
-- QA score: 8.6/10
 - Tags: 数学, 希尔伯特第六问题, 邓煜, 玻尔兹曼方程, 菲尔兹奖
 - Characters: 黎黎（白兔子，圆眼镜，大黄铅笔）、糊糊（青蛙，放大镜）、 团团（灰猫头鹰，红围巾）
 
@@ -422,7 +419,6 @@ Tags: 希尔伯特第六问题, 邓煜, 玻尔兹曼方程, 菲尔兹奖
 
 - Set page: https://sutekka.gobblemon.com/share/lauren-tan-20-agents/
 - Reader: https://sutekka.gobblemon.com/#/set/lauren-tan-20-agents
-- QA score: 8.6/10
 - Tags: AI Agent, Lauren Tan, Grok Bot, 信任曲线
 - Characters: 泡泡（小海獭，怀里抱着海星，大黄铅笔）、章章（紫色小章鱼， 放大镜）、企企（小企鹅，蓝色围巾）
 
@@ -573,7 +569,6 @@ Tags: Lauren Tan, Grok Bot, 信任曲线
 
 - Set page: https://sutekka.gobblemon.com/share/ai-agent-four-faces/
 - Reader: https://sutekka.gobblemon.com/#/set/ai-agent-four-faces
-- QA score: 8.9/10
 - Tags: AI Agent, Fable 5.2, OpenClaw, WorkBuddy
 - Characters: 黎黎（白兔子，圆黑框眼镜，大黄铅笔）、糊糊（青色小青蛙，放大镜）、团团（灰色小猫头鹰，红色围巾）
 
