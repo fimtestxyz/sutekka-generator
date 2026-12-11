@@ -36,8 +36,8 @@
  * and config.json carry ?v=12 the same way (DATA_V=12 in app.js):
  * the app fetches them versioned, so the precache must match.
  */
-var CACHE = 'sticker-showcase-v64';
-var CORE = ['/', '/index.html', '/app.js?v=67', '/styles.css?v=53', '/data/index.json?v=13', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=6', '/data/i18n/zh.json?v=6', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png', '/heads/head-wizard.svg', '/heads/head-crown.svg', '/heads/head-chef.svg', '/heads/head-sailor.svg'];
+var CACHE = 'sticker-showcase-v65';
+var CORE = ['/', '/index.html', '/app.js?v=68', '/styles.css?v=54', '/data/index.json?v=13', '/data/payment-links.json?v=1', '/data/series.json?v=12', '/data/config.json?v=12', '/data/i18n/en.json?v=6', '/data/i18n/zh.json?v=6', '/icons/education.png', '/icons/chat.png', '/icons/smile.png', '/icons/party.png', '/heads/head-wizard.svg', '/heads/head-crown.svg', '/heads/head-chef.svg', '/heads/head-sailor.svg'];
 var IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', function (event) {

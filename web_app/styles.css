@@ -982,14 +982,28 @@ button.add-cart-label:hover { color: var(--text-red); }
   .drawer-body .btn { min-height: 48px; }
 }
 
-/* Column modal tools row: text size (left, comics backdrop port —
- * small A / % / big A, 44px targets) + language switch (right). */
-.modal-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 44px 8px 0; }
+/* Column modal tools row: language switch (right). The text-size
+ * pill (comics backdrop port — small A / % / big A, 44px targets)
+ * no longer lives here: it floats at the bottom of the modal. */
+.modal-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 44px 8px 0; }
 .modal-tools .modal-lang { margin: 0; }
 .modal-tsize {
   display: flex; align-items: center; gap: 2px;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 999px; padding: 2px 6px;
+}
+/* Floating text-size pill: sticky to the bottom centre of the
+ * scrolling modal-box, so it stays visible and thumb-reachable
+ * while the column scrolls under it. It is in flow after the
+ * column body, so at the end of the scroll it settles below the
+ * last lines instead of covering them; the body's bottom padding
+ * (below) gives the final lines extra clearance. Safe-area inset
+ * keeps it clear of the home indicator on phones. */
+.modal-tsize-float {
+  position: sticky; z-index: 2;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: fit-content; margin: 14px auto 0;
+  box-shadow: 0 6px 20px rgba(29, 26, 22, 0.22);
 }
 .modal-tsize-btn {
   width: 44px; height: 44px; border: none; border-radius: 999px;
@@ -1002,7 +1016,7 @@ button.add-cart-label:hover { color: var(--text-red); }
 .modal-tsize-label { min-width: 44px; text-align: center; font-size: 0.85rem; color: var(--muted); }
 /* Column body sizes are em-based so the text-size control scales
  * the whole reading view (JS sets #columnModalBody font-size). */
-#columnModalBody { font-size: 16px; line-height: 1.65; }
+#columnModalBody { font-size: 16px; line-height: 1.65; padding-bottom: 18px; }
 #columnModalBody h3 { font-size: 1.05em; }
 #columnModalBody h4 { font-size: 0.95em; }
 #columnModalBody .col-section > h3 { font-size: 1em; }
