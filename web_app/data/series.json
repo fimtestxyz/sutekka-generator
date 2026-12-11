@@ -1,1 +1,47 @@
-{"batches":[{"date":"2026-11-25","id":2,"premise":"一张贴纸讲一个点：数学新闻变成的贴纸套装。","slugs":["riemann-rashomon","kakeya-wang-hong","deng-yu-hilbert-sixth"],"tags":["数学"],"title":"Math","title_zh":"数学贴纸"},{"date":"2026-11-25","id":1,"premise":"一张贴纸讲一个点：时事专栏变成的贴纸套装。","slugs":["lauren-tan-20-agents","ai-agent-four-faces"],"tags":["AI Agent"],"title":"Current Affairs Stickers","title_zh":"时事贴纸"}]}
+{
+  "batches": [
+    {
+      "date": "2026-12-11",
+      "id": 3,
+      "premise": "一张贴纸讲一个点：时事专栏变成的贴纸套装。",
+      "slugs": [
+        "hunger-beats-tenure"
+      ],
+      "tags": [
+        "AI",
+        "编程面试"
+      ],
+      "title": "Current Affairs Stickers",
+      "title_zh": "时事贴纸"
+    },
+    {
+      "date": "2026-11-25",
+      "id": 2,
+      "premise": "一张贴纸讲一个点：数学新闻变成的贴纸套装。",
+      "slugs": [
+        "riemann-rashomon",
+        "kakeya-wang-hong",
+        "deng-yu-hilbert-sixth"
+      ],
+      "tags": [
+        "数学"
+      ],
+      "title": "Math",
+      "title_zh": "数学贴纸"
+    },
+    {
+      "date": "2026-11-25",
+      "id": 1,
+      "premise": "一张贴纸讲一个点：时事专栏变成的贴纸套装。",
+      "slugs": [
+        "lauren-tan-20-agents",
+        "ai-agent-four-faces"
+      ],
+      "tags": [
+        "AI Agent"
+      ],
+      "title": "Current Affairs Stickers",
+      "title_zh": "时事贴纸"
+    }
+  ]
+}
