@@ -4,6 +4,7 @@
 
 ## Sets
 
+- [《饥饿胜过资历：编程面试死了吗？》](https://sutekka.gobblemon.com/share/hunger-beats-tenure/): 50%交给AI反而更好，2小时追平最强人类。最后一张：美国38%，中国68%。
 - [《1700万行代码与一个玩笑：AI“证明”黎曼猜想的罗生门》](https://sutekka.gobblemon.com/share/riemann-rashomon/): 25万页是个玩笑，98%对问号。最后一张：还没解出来呢。
 - [《一根针穿过三维：王虹的菲尔兹奖证明，与它引爆的AI验证危机》](https://sutekka.gobblemon.com/share/kakeya-wang-hong/): 127 页读了一年半，722 篇一夜没人读完。最后一张：试金石在这儿。
 - [邓煜与希尔伯特第六问题](https://sutekka.gobblemon.com/share/deng-yu-hilbert-sixth/): 微观定律没有方向，宏观世界却有。最后一张：安静地闭环了。

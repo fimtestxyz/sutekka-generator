@@ -2,6 +2,94 @@
 
 > Sticker Showcase turns current-affairs columns into sticker sets. One sticker, one point. Every set starts from a researched column: the Editorial Thinker verifies the facts against named sources, the Sticker Scriptwriter finds the angle and writes one point per sticker with a Japanese reaction line, and the Master Illustrator draws it. Every set is fact-checked before it is published. Claims that are reported but unconfirmed are labelled as such — a picture never states an unconfirmed claim as fact.
 
+## 《饥饿胜过资历：编程面试死了吗？》
+
+- Set page: https://sutekka.gobblemon.com/share/hunger-beats-tenure/
+- Reader: https://sutekka.gobblemon.com/#/set/hunger-beats-tenure
+- Tags: AI, 编程面试, Anthropic, 新人
+- Characters: 黎黎（白兔子，圆黑框眼镜，大黄铅笔）、糊糊（青色小青蛙，放大镜）、团团（灰色小猫头鹰，红色围巾）
+
+Angle: 面试题被模型做穿之后，资历的墙塌了一半：新人靠周末原型直接竞争，饥饿胜过资历——但替代方案还没共识。
+
+### Column (verbatim)
+
+以下是文章的核心要点：
+
+核心决策：编程面试在特定团队“已死”
+
+Anthropic工程经理Felix Rieseberg宣布，他所负责的团队已从招聘流程中取消传统编程面试。理由很直接：随着Claude等模型编程能力快速提升，React小题或小型编程挑战已难以提供有效的招聘判断信号，其相关性正在急剧下降。不过这一调整仅限其团队，不代表Anthropic全公司政策。
+
+为什么取消：Claude“做穿”了面试题
+
+Anthropic此前有一套Take-home测试，对年轻候选人尤其有效，曾帮助一些履历不突出的应届生拿到Offer。但Claude的进化让测试逐步失效：Claude 3.7 Sonnet时，超过一半候选人直接把题交给AI，成绩反而更好；Opus 4在4小时内超过绝大多数人类；团队被迫缩短时间、升级题目，Opus 4.5又在2小时内达到最强人类候选人水平。最终新题不得不刻意加入模型没见过的约束和谜题，代价是与真实工作的相似度被牺牲——“越接近真实开发的题目，Claude越容易完成”。
+
+核心论点：“Hunger beats tenure”（饥饿胜过资历）
+
+Rieseberg更想讨论的是：当AI能完成越来越多过去需要多年经验才能做的工作，新人与资深工程师的差距会如何变化。他的判断是乐观的——已经有入行不久的工程师借助AI，快速超过编程基础更好、年限更长的同行。过去靠框架、库和工具知识构筑的职业壁垒，正被AI大幅拉低。同时，新人还有一个被低估的优势：尚未内化组织里“什么事做不了”的潜规则，反而更容易发现老员工习以为常的摩擦和机会。
+
+新人如何获得影响力：用周末原型绕开资历壁垒
+
+AI改变的关键前提是执行成本骤降。过去一个新想法需要PRD、经理支持、协调产品与设计、争取工程资源，成本越高，组织越倾向把决策权交给资历更深的人。现在，小团队甚至单个工程师可以用一个周末做出可运行的原型，让决策者直接看到、点击和体验，新人的想法不再完全依赖职位、资历和内部人脉获得注意。文章举了一个标志性案例：两名入职不久的工程师用一个周末做出Claude Code的图形界面原型，约8天后首个公开版本发布，该产品后来相当受欢迎。
+
+替代方案尚无共识，社区存在质疑
+
+Rieseberg坦承自己也没有完整答案。他目前的做法是：在简历和作品集中寻找“小型原型”，观察候选人的产品品味、用户同理心，以及是否拥有清晰成体系的思考方式。但这一主张遭到了质疑——有候选人指出，60分钟的面试里目前还没有更好的替代指标；也有开发者建议，可以给候选人一个“AI写得很自信但实际有错”的代码仓库，观察其能否识别错误并坚持判断。社区也不都认同“编程面试会被取消”：Anthropic作为AI公司具有特殊性，大量传统企业未来多年仍可能继续使用算法和代码测试。
+
+行业现状：替代性探索已在多地出现
+
+完全取消编程面试的仍是少数，更多公司在允许候选人使用AI的前提下重新设计面试。Canva明确要求后端、前端和ML岗位候选人使用Copilot、Cursor、Claude等工具，把问题改得更复杂、更模糊，更像真实产品开发——表现最好的人通常不会把整个任务交给AI，而是控制边界、审查生成代码，并在模型犯错时迅速接管。月之暗面也有面试官设计必须人机协作才能完成的任务，故意留下问题观察候选人能否识别模型错误。调查数据显示，美国仅38%的企业允许现场技术面试使用AI，中国企业达到68%；同时62%的组织仍禁止AI参与技术面试。而当AI被允许后，66%的招聘方最看重候选人能否发现和修复AI错误，56%关心能否解释技术取舍。
+
+### Research brief
+
+核查日期：2026-12-11。以下逐条核查，分为**已核实 / 部分核实 / 未核实**。未核实内容不得印上贴纸。
+
+## 编辑角度
+
+面试题被模型做穿之后，资历的墙塌了一半：新人靠周末原型直接竞争，饥饿胜过资历——但替代方案还没共识。
+
+Tags: AI, 编程面试, Anthropic, 新人
+
+## 一、已核实
+
+### 1. Felix Rieseberg 取消其团队编程面试 —— 已核实（仅限其团队）
+Anthropic 工程经理 Felix Rieseberg 2026 年 10 月发文《Hunger beats tenure》，称已把传统编程面试从其团队招聘流程中取消：小 React 题的信号已弱到与考汇编无异，Claude 两样都更强。**仅限其团队，非 Anthropic 全公司政策**；Anthropic 候选人指南仍要求未经允许不得在面试/take-home 使用 AI。来源：Rieseberg 原文转述（ThatFeed、Duke Kunshan AI×Learning #15、36氪/InfoQ）。
+
+### 2. Take-home 被 Claude 逐步做穿 —— 已核实（注意归属）
+这是 Anthropic **性能优化团队**（Tristan Hume，2026-01-21 官方工程博客）的 take-home，非 Rieseberg 团队：2025 年 5 月 Claude 3.7 Sonnet 已让超过 50% 候选人「全交给 Claude Code 反而更好」；Opus 4 在 4 小时内超过几乎所有人类；缩短到 2 小时并升级题目后，Opus 4.5 在 2 小时内追平最强人类候选人。第三版改用模型没见过的谜题式约束，牺牲与真实工作的相似度。来源：Anthropic Engineering《Designing AI-resistant technical evaluations》。
+
+### 3. 周末原型 / 8 天发布 —— 已核实（Rieseberg 自述案例）
+两名入职不久的工程师用一个周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布。来源：Rieseberg 原文多家转述一致。属当事人自述，无独立审计。
+
+### 4. Canva 要求面试用 AI —— 已核实
+Canva 2025 年 6 月官方博客：后端、前端、ML 候选人被**要求**使用 Copilot/Cursor/Claude 等 AI 工具，题目改得更复杂模糊、像真实产品开发；评估看何时用 AI、审查生成代码、发现问题。来源：canva.dev 官方博客。
+
+### 5. 调查数据 38%/68%/62% 与 66%/56% —— 已核实（注明出处与样本）
+38%（美国允许现场技术面试用 AI）/68%（中国）/62%（组织仍禁止）出自 Karat 2026 年 1 月对美/印/中 400 名工程负责人的调查；66%（最看重发现并修复 AI 错误）/56%（解释技术取舍）出自 CoderPad 约 650 名开发者与招聘方调查。两组是**不同调查**，贴纸只印 38%/68% 并在点里注明 Karat 样本。来源：36氪/InfoQ、Karat 转述、CoderPad 转述。
+
+### 6. 月之暗面面试官人机协作任务 —— 已核实（个人实践，非公司政策）
+月之暗面唐飞虎接受 InfoQ 采访称，自己做面试官时不阻止候选人用 AI，设计必须人机协作的任务并故意留问题，观察能否识别模型错误。属个人实践，不得写成月之暗面公司政策。来源：InfoQ。
+
+## 二、部分核实 / 须修正表述
+
+- 「Take-home 曾帮助履历不突出的应届生拿到 Offer」：Hume 原文说该测试帮助招了数十名性能工程师、约 1000 人参加；「应届生」细节未在原文核实，不上贴纸。
+- 「该产品后来相当受欢迎」：定性描述，无数据，不上贴纸。
+- 社区质疑（60 分钟无更好替代指标、给自信但有错的仓库）：36氪转述候选人/开发者评论，属个案声音，不写成行业共识。
+
+## 三、未核实
+
+- 无未核实数字上贴纸；所有贴纸数字（50%+、2h、8日、38%、68%）均在已核实清单内。
+
+### Stickers
+
+01. 编程面试，埋了 — 面接、終わった！ / 面试，结束了！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/01.png) — point: Rieseberg 2026 年 10 月取消其团队传统编程面试（仅其团队，非全公司）。
+02. 交给 AI 反而更好 — AIに任せた方が… / 交给AI反而… (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/02.png) — point: 2025 年 5 月，Claude 3.7 Sonnet 已让超过 50% 候选人全交给 Claude Code 反而更好（性能团队 take-home）。
+03. 2 小时追平最强人类 — 最強と同点！ / 和最强同分！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/03.png) — point: Opus 4.5 在 2 小时内追平最强人类候选人（性能团队 take-home 第二版）。
+04. 饥饿胜过资历 — 飢えが勝つ！ / 饥饿获胜！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/04.png) — point: Rieseberg 论点：新人借助 AI 可快速超过年限更长的同行，框架知识壁垒被拉低。
+05. 周末原型，8 天发布 — 週末で作った！ / 周末做出来了！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/05.png) — point: 两名新人周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布（Rieseberg 自述）。
+06. 看作品，不看资历 — 作品を見て！ / 看我的作品！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/06.png) — point: Rieseberg 在简历/作品集中找小型原型，看产品品味、用户同理心与成体系思考；他承认尚无完整替代方案。
+07. 面试可以用 AI — AI使ってOK！ / 可以用AI！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/07.png) — point: Canva 要求后端/前端/ML 候选人用 AI 工具，评估审查代码与发现错误的能力。
+08. 美国 38%，中国 68% — 国で違う！ / 各国不一样！ (https://sutekka.gobblemon.com/stickers/hunger-beats-tenure/stickers/08.png) — point: Karat 调查（美/印/中 400 名工程负责人）：美国 38% 企业允许现场技术面试用 AI，中国 68%；62% 组织仍禁止。
+
 ## 《1700万行代码与一个玩笑：AI“证明”黎曼猜想的罗生门》
 
 - Set page: https://sutekka.gobblemon.com/share/riemann-rashomon/
