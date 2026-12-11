@@ -49,13 +49,13 @@
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
 <link rel="stylesheet" href="styles.css?v=54">
-<link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=2">
+<link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=5">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
 <body>
 <a class="skip-link" href="#home" data-i18n="nav.skip">Skip to content</a>
 <!-- Shared header: rendered by the hub's nav.js
-  (https://gobblemon.com/brand/nav/nav.js?v=2, NAV_V=2 — see
+  (https://gobblemon.com/brand/nav/nav.js?v=5, NAV_V=5 — see
   navbar-spec.md), configured by app.js initNav(). The markup below
   is only the static fallback, kept inside <header id="gobble-nav">
   for when the hub asset fails to load: monogram + core nav links +
@@ -71,6 +71,7 @@
       <a href="https://gobblemon.com"><i class="fi fi-br-home"></i><span class="nav-label">Gobblemon</span></a>
       <a href="https://comics.gobblemon.com"><i class="fi fi-br-comment"></i><span class="nav-label">Sixth Panel</span></a>
       <a href="#/" data-nav="home" class="active"><i class="fi fi-br-sticker"></i><span class="nav-label">Sutekka</span></a>
+      <a href="https://watch.gobblemon.com" data-nav="watch"><i class="fi fi-br-play"></i><span class="nav-label">Watch</span></a>
       <a href="#/about" data-nav="about"><i class="fi fi-br-info"></i><span class="nav-label">About</span></a>
     </nav>
     <span class="user-area"><a href="#/cart">Cart</a> <a href="#/login">Sign in</a></span>
@@ -300,7 +301,7 @@
   runs before app.js and window.GobbleNav exists when initNav() runs.
   If the hub asset fails, app.js guards every GobbleNav call and the
   static fallback header above stays. -->
-<script src="https://gobblemon.com/brand/nav/nav.js?v=2" defer></script>
+<script src="https://gobblemon.com/brand/nav/nav.js?v=5" defer></script>
 <script src="app.js?v=68" defer></script>
 
 <!-- Toast: one transient message for actions whose result is
