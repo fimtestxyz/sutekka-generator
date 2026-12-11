@@ -48,7 +48,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"Sticker Showcase","description":"Sticker sets made from current-affairs columns. One sticker, one point — researched, checked, then drawn.","url":"https://sutekka.gobblemon.com/","inLanguage":"zh-CN"}
 </script>
-<link rel="stylesheet" href="styles.css?v=52">
+<link rel="stylesheet" href="styles.css?v=53">
 <link rel="stylesheet" href="https://gobblemon.com/brand/nav/nav.css?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@flaticon/flaticon-uicons@3.3.1/css/bold/rounded.css">
 </head>
@@ -301,7 +301,7 @@
   If the hub asset fails, app.js guards every GobbleNav call and the
   static fallback header above stays. -->
 <script src="https://gobblemon.com/brand/nav/nav.js?v=2" defer></script>
-<script src="app.js?v=66" defer></script>
+<script src="app.js?v=67" defer></script>
 
 <!-- Toast: one transient message for actions whose result is
   otherwise invisible (adding to the cart, saving a draft). -->
@@ -315,9 +315,16 @@
       (see app.js). It re-labels the modal chrome only — the column
       body stays in its source language. Inside the modal-box, so
       nothing is raised above the modal. -->
+    <div class="modal-tools">
+    <div class="modal-tsize" role="group" aria-label="Text size" data-i18n-aria="column.tsizeGroup">
+      <button type="button" id="columnTsizeDown" class="modal-tsize-btn" aria-label="Smaller text" title="Smaller text" data-i18n-aria="column.tsizeDown" data-i18n-title="column.tsizeDown"><span class="tsize-a-small">A</span></button>
+      <span class="modal-tsize-label" id="columnTsizeLabel">100%</span>
+      <button type="button" id="columnTsizeUp" class="modal-tsize-btn" aria-label="Larger text" title="Larger text" data-i18n-aria="column.tsizeUp" data-i18n-title="column.tsizeUp"><span class="tsize-a-large">A</span></button>
+    </div>
     <div class="modal-lang" role="group" aria-label="Language" data-i18n-aria="filter.groupAria">
       <button type="button" data-modal-lang="en" class="active" aria-pressed="true">EN</button>
       <button type="button" data-modal-lang="zh" aria-pressed="false">中文</button>
+    </div>
     </div>
     <h2 id="columnModalTitle"></h2>
     <div id="columnModalBody" class="modal-body"></div>

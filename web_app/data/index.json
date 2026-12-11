@@ -20,10 +20,10 @@
       "thumb": "thumbs/hunger-beats-tenure.jpg",
       "ratio": 2.0,
       "angle": "面试题被模型做穿之后，资历的墙塌了一半：新人靠周末原型直接竞争，饥饿胜过资历——但替代方案还没共识。",
-      "column_md": "核查日期：2026-12-11。以下逐条核查，分为**已核实 / 部分核实 / 未核实**。未核实内容不得印上贴纸。\n\n## 编辑角度\n\n面试题被模型做穿之后，资历的墙塌了一半：新人靠周末原型直接竞争，饥饿胜过资历——但替代方案还没共识。\n\nTags: AI, 编程面试, Anthropic, 新人\n\n## 一、已核实\n\n### 1. Felix Rieseberg 取消其团队编程面试 —— 已核实（仅限其团队）\nAnthropic 工程经理 Felix Rieseberg 2026 年 10 月发文《Hunger beats tenure》，称已把传统编程面试从其团队招聘流程中取消：小 React 题的信号已弱到与考汇编无异，Claude 两样都更强。**仅限其团队，非 Anthropic 全公司政策**；Anthropic 候选人指南仍要求未经允许不得在面试/take-home 使用 AI。来源：Rieseberg 原文转述（ThatFeed、Duke Kunshan AI×Learning #15、36氪/InfoQ）。\n\n### 2. Take-home 被 Claude 逐步做穿 —— 已核实（注意归属）\n这是 Anthropic **性能优化团队**（Tristan Hume，2026-01-21 官方工程博客）的 take-home，非 Rieseberg 团队：2025 年 5 月 Claude 3.7 Sonnet 已让超过 50% 候选人「全交给 Claude Code 反而更好」；Opus 4 在 4 小时内超过几乎所有人类；缩短到 2 小时并升级题目后，Opus 4.5 在 2 小时内追平最强人类候选人。第三版改用模型没见过的谜题式约束，牺牲与真实工作的相似度。来源：Anthropic Engineering《Designing AI-resistant technical evaluations》。\n\n### 3. 周末原型 / 8 天发布 —— 已核实（Rieseberg 自述案例）\n两名入职不久的工程师用一个周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布。来源：Rieseberg 原文多家转述一致。属当事人自述，无独立审计。\n\n### 4. Canva 要求面试用 AI —— 已核实\nCanva 2025 年 6 月官方博客：后端、前端、ML 候选人被**要求**使用 Copilot/Cursor/Claude 等 AI 工具，题目改得更复杂模糊、像真实产品开发；评估看何时用 AI、审查生成代码、发现问题。来源：canva.dev 官方博客。\n\n### 5. 调查数据 38%/68%/62% 与 66%/56% —— 已核实（注明出处与样本）\n38%（美国允许现场技术面试用 AI）/68%（中国）/62%（组织仍禁止）出自 Karat 2026 年 1 月对美/印/中 400 名工程负责人的调查；66%（最看重发现并修复 AI 错误）/56%（解释技术取舍）出自 CoderPad 约 650 名开发者与招聘方调查。两组是**不同调查**，贴纸只印 38%/68% 并在点里注明 Karat 样本。来源：36氪/InfoQ、Karat 转述、CoderPad 转述。\n\n### 6. 月之暗面面试官人机协作任务 —— 已核实（个人实践，非公司政策）\n月之暗面唐飞虎接受 InfoQ 采访称，自己做面试官时不阻止候选人用 AI，设计必须人机协作的任务并故意留问题，观察能否识别模型错误。属个人实践，不得写成月之暗面公司政策。来源：InfoQ。\n\n## 二、部分核实 / 须修正表述\n\n- 「Take-home 曾帮助履历不突出的应届生拿到 Offer」：Hume 原文说该测试帮助招了数十名性能工程师、约 1000 人参加；「应届生」细节未在原文核实，不上贴纸。\n- 「该产品后来相当受欢迎」：定性描述，无数据，不上贴纸。\n- 社区质疑（60 分钟无更好替代指标、给自信但有错的仓库）：36氪转述候选人/开发者评论，属个案声音，不写成行业共识。\n\n## 三、未核实\n\n- 无未核实数字上贴纸；所有贴纸数字（50%+、2h、8日、38%、68%）均在已核实清单内。",
-      "column_source": "以下是文章的核心要点：\n\n核心决策：编程面试在特定团队“已死”\n\nAnthropic工程经理Felix Rieseberg宣布，他所负责的团队已从招聘流程中取消传统编程面试。理由很直接：随着Claude等模型编程能力快速提升，React小题或小型编程挑战已难以提供有效的招聘判断信号，其相关性正在急剧下降。不过这一调整仅限其团队，不代表Anthropic全公司政策。\n\n为什么取消：Claude“做穿”了面试题\n\nAnthropic此前有一套Take-home测试，对年轻候选人尤其有效，曾帮助一些履历不突出的应届生拿到Offer。但Claude的进化让测试逐步失效：Claude 3.7 Sonnet时，超过一半候选人直接把题交给AI，成绩反而更好；Opus 4在4小时内超过绝大多数人类；团队被迫缩短时间、升级题目，Opus 4.5又在2小时内达到最强人类候选人水平。最终新题不得不刻意加入模型没见过的约束和谜题，代价是与真实工作的相似度被牺牲——“越接近真实开发的题目，Claude越容易完成”。\n\n核心论点：“Hunger beats tenure”（饥饿胜过资历）\n\nRieseberg更想讨论的是：当AI能完成越来越多过去需要多年经验才能做的工作，新人与资深工程师的差距会如何变化。他的判断是乐观的——已经有入行不久的工程师借助AI，快速超过编程基础更好、年限更长的同行。过去靠框架、库和工具知识构筑的职业壁垒，正被AI大幅拉低。同时，新人还有一个被低估的优势：尚未内化组织里“什么事做不了”的潜规则，反而更容易发现老员工习以为常的摩擦和机会。\n\n新人如何获得影响力：用周末原型绕开资历壁垒\n\nAI改变的关键前提是执行成本骤降。过去一个新想法需要PRD、经理支持、协调产品与设计、争取工程资源，成本越高，组织越倾向把决策权交给资历更深的人。现在，小团队甚至单个工程师可以用一个周末做出可运行的原型，让决策者直接看到、点击和体验，新人的想法不再完全依赖职位、资历和内部人脉获得注意。文章举了一个标志性案例：两名入职不久的工程师用一个周末做出Claude Code的图形界面原型，约8天后首个公开版本发布，该产品后来相当受欢迎。\n\n替代方案尚无共识，社区存在质疑\n\nRieseberg坦承自己也没有完整答案。他目前的做法是：在简历和作品集中寻找“小型原型”，观察候选人的产品品味、用户同理心，以及是否拥有清晰成体系的思考方式。但这一主张遭到了质疑——有候选人指出，60分钟的面试里目前还没有更好的替代指标；也有开发者建议，可以给候选人一个“AI写得很自信但实际有错”的代码仓库，观察其能否识别错误并坚持判断。社区也不都认同“编程面试会被取消”：Anthropic作为AI公司具有特殊性，大量传统企业未来多年仍可能继续使用算法和代码测试。\n\n行业现状：替代性探索已在多地出现\n\n完全取消编程面试的仍是少数，更多公司在允许候选人使用AI的前提下重新设计面试。Canva明确要求后端、前端和ML岗位候选人使用Copilot、Cursor、Claude等工具，把问题改得更复杂、更模糊，更像真实产品开发——表现最好的人通常不会把整个任务交给AI，而是控制边界、审查生成代码，并在模型犯错时迅速接管。月之暗面也有面试官设计必须人机协作才能完成的任务，故意留下问题观察候选人能否识别模型错误。调查数据显示，美国仅38%的企业允许现场技术面试使用AI，中国企业达到68%；同时62%的组织仍禁止AI参与技术面试。而当AI被允许后，66%的招聘方最看重候选人能否发现和修复AI错误，56%关心能否解释技术取舍。",
-      "character_sheet": null,
-      "cast": "黎黎（白兔子，圆黑框眼镜，大黄铅笔）、糊糊（青色小青蛙，放大镜）、团团（灰色小猫头鹰，红色围巾）",
+      "column_md": "核查日期：2026-12-11。以下逐条核查，分为**已核实 / 部分核实 / 未核实**。未核实内容不得印上贴纸。\n\n## 编辑角度\n\n面试题被模型做穿之后，资历的墙塌了一半：新人靠周末原型直接竞争，饥饿胜过资历——但替代方案还没共识。\n\nTags: AI, 编程面试, Anthropic, 新人\n\n## 一、已核实\n\n### 1. Felix Rieseberg 取消其团队编程面试 —— 已核实（仅限其团队）\nAnthropic 工程经理 Felix Rieseberg 2026 年 10 月发文《Hunger beats tenure》，称已把传统编程面试从其团队招聘流程中取消：小 React 题的信号已弱到与考汇编无异，Claude 两样都更强。**仅限其团队，非 Anthropic 全公司政策**；Anthropic 候选人指南仍要求未经允许不得在面试/take-home 使用 AI。来源：Rieseberg 原文。{{cite:1}}\n\n### 2. Take-home 被 Claude 逐步做穿 —— 已核实（注意归属）\n这是 Anthropic **性能优化团队**（Tristan Hume，2026-01-21 官方工程博客）的 take-home，非 Rieseberg 团队：2025 年 5 月 Claude 3.7 Sonnet 已让超过 50% 候选人「全交给 Claude Code 反而更好」；Opus 4 在 4 小时内超过几乎所有人类；缩短到 2 小时并升级题目后，Opus 4.5 在 2 小时内追平最强人类候选人。第三版改用模型没见过的谜题式约束，牺牲与真实工作的相似度。来源：Anthropic Engineering《Designing AI-resistant technical evaluations》。{{cite:2}}\n\n### 3. 周末原型 / 8 天发布 —— 已核实（Rieseberg 自述案例）\n两名入职不久的工程师用一个周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布。来源：Rieseberg 原文。{{cite:1}} 属当事人自述，无独立审计。\n\n### 4. Canva 要求面试用 AI —— 已核实\nCanva 2025 年 6 月官方博客：后端、前端、ML 候选人被**要求**使用 Copilot/Cursor/Claude 等 AI 工具，题目改得更复杂模糊、像真实产品开发；评估看何时用 AI、审查生成代码、发现问题。来源：canva.dev 官方博客。{{cite:3}}\n\n### 5. 调查数据 38%/68%/62% 与 66%/56% —— 已核实（注明出处与样本）\n38%（美国允许现场技术面试用 AI）/68%（中国）/62%（组织仍禁止）出自 Karat 2026 年 1 月对美/印/中 400 名工程负责人的调查；66%（最看重发现并修复 AI 错误）/56%（解释技术取舍）出自 CoderPad 约 650 名开发者与招聘方调查。两组是**不同调查**，贴纸只印 38%/68% 并在点里注明 Karat 样本。来源：Karat 官方报告{{cite:4}}；CoderPad 数据经 InfoQ 转述。{{cite:5}}\n\n### 6. 月之暗面面试官人机协作任务 —— 已核实（个人实践，非公司政策）\n月之暗面唐飞虎接受 InfoQ 采访称，自己做面试官时不阻止候选人用 AI，设计必须人机协作的任务并故意留问题，观察能否识别模型错误。属个人实践，不得写成月之暗面公司政策。来源：InfoQ。{{cite:5}}\n\n## 二、部分核实 / 须修正表述\n\n- 「Take-home 曾帮助履历不突出的应届生拿到 Offer」：Hume 原文说该测试帮助招了数十名性能工程师、约 1000 人参加；「应届生」细节未在原文核实，不上贴纸。\n- 「该产品后来相当受欢迎」：定性描述，无数据，不上贴纸。\n- 社区质疑（60 分钟无更好替代指标、给自信但有错的仓库）：36氪转述候选人/开发者评论，属个案声音，不写成行业共识。\n\n## 三、未核实\n\n- 无未核实数字上贴纸；所有贴纸数字（50%+、2h、8日、38%、68%）均在已核实清单内。",
+      "column_source": "以下是文章的核心要点：\n\n核心决策：编程面试在特定团队“已死”\n\nAnthropic工程经理Felix Rieseberg宣布，他所负责的团队已从招聘流程中取消传统编程面试。{{cite:1}}理由很直接：随着Claude等模型编程能力快速提升，React小题或小型编程挑战已难以提供有效的招聘判断信号，其相关性正在急剧下降。不过这一调整仅限其团队，不代表Anthropic全公司政策。{{cite:1}}\n\n为什么取消：Claude“做穿”了面试题\n\nAnthropic此前有一套Take-home测试，对年轻候选人尤其有效，曾帮助一些履历不突出的应届生拿到Offer。但Claude的进化让测试逐步失效：Claude 3.7 Sonnet时，超过一半候选人直接把题交给AI，成绩反而更好；Opus 4在4小时内超过绝大多数人类；团队被迫缩短时间、升级题目，Opus 4.5又在2小时内达到最强人类候选人水平。最终新题不得不刻意加入模型没见过的约束和谜题，代价是与真实工作的相似度被牺牲——“越接近真实开发的题目，Claude越容易完成”。{{cite:2}}\n\n核心论点：“Hunger beats tenure”（饥饿胜过资历）{{cite:1}}\n\nRieseberg更想讨论的是：当AI能完成越来越多过去需要多年经验才能做的工作，新人与资深工程师的差距会如何变化。他的判断是乐观的——已经有入行不久的工程师借助AI，快速超过编程基础更好、年限更长的同行。过去靠框架、库和工具知识构筑的职业壁垒，正被AI大幅拉低。同时，新人还有一个被低估的优势：尚未内化组织里“什么事做不了”的潜规则，反而更容易发现老员工习以为常的摩擦和机会。\n\n新人如何获得影响力：用周末原型绕开资历壁垒\n\nAI改变的关键前提是执行成本骤降。过去一个新想法需要PRD、经理支持、协调产品与设计、争取工程资源，成本越高，组织越倾向把决策权交给资历更深的人。现在，小团队甚至单个工程师可以用一个周末做出可运行的原型，让决策者直接看到、点击和体验，新人的想法不再完全依赖职位、资历和内部人脉获得注意。文章举了一个标志性案例：两名入职不久的工程师用一个周末做出Claude Code的图形界面原型，约8天后首个公开版本发布{{cite:1}}，该产品后来相当受欢迎。\n\n替代方案尚无共识，社区存在质疑\n\nRieseberg坦承自己也没有完整答案。他目前的做法是：在简历和作品集中寻找“小型原型”，观察候选人的产品品味、用户同理心，以及是否拥有清晰成体系的思考方式。{{cite:1}}但这一主张遭到了质疑——有候选人指出，60分钟的面试里目前还没有更好的替代指标；也有开发者建议，可以给候选人一个“AI写得很自信但实际有错”的代码仓库，观察其能否识别错误并坚持判断。社区也不都认同“编程面试会被取消”：Anthropic作为AI公司具有特殊性，大量传统企业未来多年仍可能继续使用算法和代码测试。\n\n行业现状：替代性探索已在多地出现\n\n完全取消编程面试的仍是少数，更多公司在允许候选人使用AI的前提下重新设计面试。Canva明确要求后端、前端和ML岗位候选人使用Copilot、Cursor、Claude等工具，把问题改得更复杂、更模糊，更像真实产品开发——表现最好的人通常不会把整个任务交给AI，而是控制边界、审查生成代码，并在模型犯错时迅速接管。{{cite:3}}月之暗面也有面试官设计必须人机协作才能完成的任务，故意留下问题观察候选人能否识别模型错误。{{cite:5}}调查数据显示，美国仅38%的企业允许现场技术面试使用AI，中国企业达到68%；同时62%的组织仍禁止AI参与技术面试。{{cite:4}}而当AI被允许后，66%的招聘方最看重候选人能否发现和修复AI错误，56%关心能否解释技术取舍。{{cite:5}}",
+      "character_sheet": "",
+      "cast": "黎黎（白兔子，圆眼镜，大黄铅笔）、糊糊（青蛙，放大镜）、团团（灰猫头鹰，红围巾）",
       "share_title": "《饥饿胜过资历》：Claude把面试题做穿了，新人靠周末原型上位",
       "share_teaser": "50%交给AI反而更好，2小时追平最强人类。最后一张：美国38%，中国68%。",
       "stickers": [
@@ -114,6 +114,38 @@
           "scene": "团团举 38% 与 68% 两块牌子。",
           "file": "stickers/hunger-beats-tenure/stickers/08.png",
           "thumb": "thumbs/hunger-beats-tenure-08.jpg"
+        }
+      ],
+      "sources": [
+        {
+          "label": "Hunger beats tenure: Advice for junior engineers",
+          "publisher": "Felix Rieseberg",
+          "date": "2026-10-27",
+          "url": "https://felixrieseberg.com/hunger-beats-tenure-advice-for-junior-engineers/"
+        },
+        {
+          "label": "Designing AI-resistant technical evaluations",
+          "publisher": "Anthropic Engineering (Tristan Hume)",
+          "date": "2026-01-21",
+          "url": "https://www.anthropic.com/engineering/AI-resistant-technical-evaluations"
+        },
+        {
+          "label": "Yes, You Can Use AI in Our Interviews. In fact, we insist",
+          "publisher": "Canva Engineering Blog",
+          "date": "2025-06-11",
+          "url": "https://www.canva.dev/blog/engineering/yes-you-can-use-ai-in-our-interviews/"
+        },
+        {
+          "label": "Engineering Interview Trends in 2026",
+          "publisher": "Karat",
+          "date": "2026-01-07",
+          "url": "https://karat.com/engineering-interview-trends-2026"
+        },
+        {
+          "label": "Anthropic 取消编程面试：新人第一次有机会直接和资深工程师竞争（月之暗面唐飞虎实践、CoderPad 调查转述）",
+          "publisher": "InfoQ",
+          "date": "",
+          "url": "https://www.infoq.cn/article/EQTckj5GQQymiQES22Bo"
         }
       ]
     },
@@ -231,7 +263,8 @@
           "file": "stickers/riemann-rashomon/stickers/08.png",
           "thumb": "thumbs/riemann-rashomon-08.jpg"
         }
-      ]
+      ],
+      "sources": []
     },
     {
       "slug": "kakeya-wang-hong",
@@ -347,7 +380,8 @@
           "file": "stickers/kakeya-wang-hong/stickers/08.png",
           "thumb": "thumbs/kakeya-wang-hong-08.jpg"
         }
-      ]
+      ],
+      "sources": []
     },
     {
       "slug": "deng-yu-hilbert-sixth",
@@ -463,7 +497,8 @@
           "file": "stickers/deng-yu-hilbert-sixth/stickers/08.png",
           "thumb": "thumbs/deng-yu-hilbert-sixth-08.jpg"
         }
-      ]
+      ],
+      "sources": []
     },
     {
       "slug": "lauren-tan-20-agents",
@@ -578,7 +613,8 @@
           "file": "stickers/lauren-tan-20-agents/stickers/08.png",
           "thumb": "thumbs/lauren-tan-20-agents-08.jpg"
         }
-      ]
+      ],
+      "sources": []
     },
     {
       "slug": "ai-agent-four-faces",
@@ -693,7 +729,8 @@
           "file": "stickers/ai-agent-four-faces/stickers/08.png",
           "thumb": "thumbs/ai-agent-four-faces-08.jpg"
         }
-      ]
+      ],
+      "sources": []
     }
   ]
 }

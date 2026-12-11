@@ -25,7 +25,7 @@
   // numbers move together. data/series.json and data/config.json
   // carry the same ?v= (the worker precaches them under it), so a
   // content change there gets the same treatment as an index change.
-  var DATA_V = 12;
+  var DATA_V = 13;
   // LINKS_V: bump whenever data/payment-links.json changes — a new
   // product, a new price, or a new link. Same cache-busting idea as
   // DATA_V; the service worker caches the file under this ?v= too.
@@ -42,7 +42,7 @@
   // and { cache: 'no-store' } only bypasses the HTTP cache, never a
   // service worker's Cache Storage). The ?v= makes a dict change a
   // new cache key in every layer, exactly like DATA_V/LINKS_V.
-  var I18N_V = 5;
+  var I18N_V = 6;
   var PAGE_SIZE = 12;
 
   var state = {
@@ -3872,10 +3872,29 @@
    * button opens the full researched column (brief.md, via the
    * record's column_md) as a modal overlay. */
 
-  function mdInline(s) {
+  /* Citations (ported from comics backdrop): column/brief text may
+   * carry {{cite:n}} markers, 1-based into the record's sources
+   * ({label,publisher,date,url} from stickers/<slug>/sources.json).
+   * A marker renders as a subtle superscript [n]; tapping it
+   * scrolls to the source item in the modal (hash routing forbids
+   * #anchors) and flashes it. Sets without sources render exactly
+   * as before. */
+  function sourceLabel(src) {
+    if (typeof src === 'string') return src;
+    var bits = [src.publisher, src.label, src.date].filter(Boolean);
+    return bits.join(' · ') || src.url || '';
+  }
+  function mdInline(s, rec) {
     return esc(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\{\{cite:(\d+)\}\}/g, function (m, n) {
+        var src = rec && (rec.sources || [])[Number(n) - 1];
+        if (!src) return '';
+        return '<sup class="cite"><a class="cite-marker" href="#" data-cite-target="column-source-' +
+          esc(rec.slug) + '-' + n + '" aria-label="' +
+          esc(t('column.source').replace('{n}', n)) + '">[' + n + ']</a></sup>';
+      });
   }
 
   /* Backdrop reader: the column text is hand-written markdown-ish
@@ -3895,7 +3914,7 @@
    *   quotes yet; they render as quote blocks for future columns.
    *   Every content string goes through esc() — nothing raw is
    *   injected as HTML. */
-  function mdToHtml(md) {
+  function mdToHtml(md, rec) {
     var lines = String(md || '').split('\n');
     var blocks = [];
     var cur = null; // open para / list / quote / table block
@@ -3980,7 +3999,7 @@
           var it = items[i]; i++;
           var sub = [];
           while (i < items.length && items[i].level > level) { sub.push(items[i]); i++; }
-          html += '<li>' + mdInline(it.text);
+          html += '<li>' + mdInline(it.text, rec);
           if (sub.length) html += renderList(sub, level + 1);
           html += '</li>';
         }
@@ -3991,34 +4010,60 @@
     function renderTable(rows) {
       var head = rows[0], body = rows.slice(1);
       var html = '<div class="col-table-wrap"><table class="col-table"><thead><tr>';
-      head.forEach(function (c) { html += '<th>' + mdInline(c) + '</th>'; });
+      head.forEach(function (c) { html += '<th>' + mdInline(c, rec) + '</th>'; });
       html += '</tr></thead><tbody>';
       body.forEach(function (r) {
         html += '<tr>';
         r.forEach(function (c) {
           var cls = c.indexOf('✅') !== -1 ? ' class="col-ok"' : (c.indexOf('⚠') !== -1 ? ' class="col-warn"' : '');
-          html += '<td' + cls + '>' + mdInline(c) + '</td>';
+          html += '<td' + cls + '>' + mdInline(c, rec) + '</td>';
         });
         html += '</tr>';
       });
       return html + '</tbody></table></div>';
     }
     return blocks.map(function (b) {
-      if (b.kind === 'h3') return '<h3>' + mdInline(b.text) + '</h3>';
-      if (b.kind === 'h4') return '<h4>' + mdInline(b.text) + '</h4>';
+      if (b.kind === 'h3') return '<h3>' + mdInline(b.text, rec) + '</h3>';
+      if (b.kind === 'h4') return '<h4>' + mdInline(b.text, rec) + '</h4>';
       if (b.kind === 'hr') return '<hr class="col-hr">';
-      if (b.kind === 'kicker') return '<p class="col-kicker">' + mdInline(b.text) + '</p>';
-      if (b.kind === 'para') return '<p' + (b.lede ? ' class="col-lede"' : '') + '>' + mdInline(b.text) + '</p>';
+      if (b.kind === 'kicker') return '<p class="col-kicker">' + mdInline(b.text, rec) + '</p>';
+      if (b.kind === 'para') return '<p' + (b.lede ? ' class="col-lede"' : '') + '>' + mdInline(b.text, rec) + '</p>';
       if (b.kind === 'tags') return '<p class="col-tags">' + b.tags.map(function (tg) { return '<span class="col-tag">' + esc(tg) + '</span>'; }).join('') + '</p>';
       if (b.kind === 'quote') {
         var ps = b.paras.filter(function (p) { return p; });
         if (!ps.length) return '';
-        return '<blockquote>' + ps.map(function (p) { return '<p>' + mdInline(p) + '</p>'; }).join('') + '</blockquote>';
+        return '<blockquote>' + ps.map(function (p) { return '<p>' + mdInline(p, rec) + '</p>'; }).join('') + '</blockquote>';
       }
       if (b.kind === 'table') return renderTable(b.rows);
       if (b.kind === 'list') return renderList(b.items, 0);
       return '';
     }).join('');
+  }
+
+/* Column text size (ported from comics backdrop sheet): five
+   * steps, reflowed, persisted on this device. Sizes inside
+   * #columnModalBody are em-based, so setting its font size
+   * scales the whole reading view. */
+  var LS_TS_KEY = 'sutekka-column-text-v1';
+  var TS_STEPS = [0.9, 1, 1.1, 1.25, 1.4];
+  function getTsize() {
+    var v = 1;
+    try { v = parseFloat(localStorage.getItem(LS_TS_KEY) || '1'); } catch (e) { /* private mode */ }
+    if (isNaN(v) || TS_STEPS.indexOf(v) === -1) v = 1;
+    return v;
+  }
+  function applyTsize(v) {
+    var bodyEl = $('columnModalBody');
+    if (bodyEl) bodyEl.style.fontSize = (16 * v) + 'px';
+    var label = $('columnTsizeLabel');
+    if (label) label.textContent = Math.round(v * 100) + '%';
+    if ($('columnTsizeDown')) $('columnTsizeDown').disabled = v <= TS_STEPS[0];
+    if ($('columnTsizeUp')) $('columnTsizeUp').disabled = v >= TS_STEPS[TS_STEPS.length - 1];
+    try { localStorage.setItem(LS_TS_KEY, String(v)); } catch (e) { /* storage full or private mode */ }
+  }
+  function stepTsize(dir) {
+    var i = TS_STEPS.indexOf(getTsize());
+    applyTsize(TS_STEPS[Math.max(0, Math.min(TS_STEPS.length - 1, i + dir))]);
   }
 
   function openColumnModal() {
@@ -4029,6 +4074,7 @@
     $('columnModal').hidden = false;
     updateModalLock();
     updateModalLangButtons();
+    applyTsize(getTsize());
     recordFocus('column');
     $('columnModalClose').focus();
     gaEvent('column_modal', { slug: state.currentSlug || '' });
@@ -4045,10 +4091,19 @@
   function columnModalBodyHtml(rec) {
     var body = '';
     if (rec.column_source) {
-      body += '<section class="col-section col-source"><h3>' + t('reader.column') + '</h3>' + mdToHtml(rec.column_source) + '</section>';
-      if (rec.column_md) body += '<section class="col-section col-brief"><h3>' + t('column.brief') + '</h3>' + mdToHtml(rec.column_md) + '</section>';
+      body += '<section class="col-section col-source"><h3>' + t('reader.column') + '</h3>' + mdToHtml(rec.column_source, rec) + '</section>';
+      if (rec.column_md) body += '<section class="col-section col-brief"><h3>' + t('column.brief') + '</h3>' + mdToHtml(rec.column_md, rec) + '</section>';
     } else {
-      body = '<section class="col-section col-brief">' + mdToHtml(rec.column_md || t('column.empty')) + '</section>';
+      body = '<section class="col-section col-brief">' + mdToHtml(rec.column_md || t('column.empty'), rec) + '</section>';
+    }
+    if (rec.sources && rec.sources.length) {
+      body += '<section class="col-section col-sources"><h3>' + t('column.sources') + '</h3><ol>' +
+        rec.sources.map(function (src, i) {
+          var label = esc(sourceLabel(src));
+          var inner = (typeof src === 'object' && src.url) ?
+            '<a href="' + esc(src.url) + '" target="_blank" rel="noopener">' + label + '</a>' : label;
+          return '<li id="column-source-' + esc(rec.slug) + '-' + (i + 1) + '">' + inner + '</li>';
+        }).join('') + '</ol></section>';
     }
     return body;
   }
@@ -4077,6 +4132,7 @@
       bodyEl.scrollTop = y;
     }
     updateModalLangButtons();
+    applyTsize(getTsize());
   }
 
   function closeColumnModal() {
@@ -4684,6 +4740,18 @@
 
   $('columnBtn').addEventListener('click', openColumnModal);
   $('columnModalClose').addEventListener('click', closeColumnModal);
+  $('columnTsizeDown').addEventListener('click', function () { stepTsize(-1); });
+  $('columnTsizeUp').addEventListener('click', function () { stepTsize(1); });
+  // Citation markers: scroll to the source item + flash (delegated,
+  // so language rerenders keep working).
+  $('columnModalBody').addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('.cite-marker') : null;
+    if (!a) return;
+    e.preventDefault();
+    var el = document.getElementById(a.getAttribute('data-cite-target'));
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('cite-flash'); void el.offsetWidth; el.classList.add('cite-flash'); }
+  });
   $('columnModalBackdrop').addEventListener('click', closeColumnModal);
   // In-modal language switch (see rerenderColumnModal): setLang()
   // does the work; the active state updates immediately, and the

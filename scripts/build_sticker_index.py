@@ -216,6 +216,39 @@ def read_brief(folder):
     return title, angle, tags, column_md
 
 
+CITE_RE = re.compile(r"\{\{cite:(\d+)\}\}")
+
+
+def read_sources(folder):
+    """Structured citation sources from sources.json (optional):
+    [{label, publisher, date, url}]. Column/brief text cites them
+    with {{cite:n}} markers, 1-based into this list."""
+    path = os.path.join(folder, "sources.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, list) else []
+
+
+def check_citations(slug, texts, sources):
+    """Gate (comics check_backdrops port): every {{cite:n}} marker
+    must point at an existing source."""
+    errs = []
+    for text in texts:
+        for m in CITE_RE.finditer(text or ""):
+            n = int(m.group(1))
+            if n < 1 or n > len(sources):
+                errs.append(
+                    f"{slug}: citation marker {{{{cite:{n}}}}} has no "
+                    f"matching source ({len(sources)} sources)")
+    return errs
+
+
+def strip_citations(text):
+    return CITE_RE.sub(lambda m: f"[{m.group(1)}]", text or "")
+
+
 def read_qa(folder):
     path = os.path.join(folder, "qa.md")
     with open(path, encoding="utf-8") as f:
@@ -462,12 +495,22 @@ def llms_full_text(records):
         angle = (r["angle"] or "").strip()
         if angle:
             lines += ["", f"Angle: {angle}"]
-        column = (r.get("column_source") or "").strip()
+        column = strip_citations(r.get("column_source") or "").strip()
         if column:
             lines += ["", "### Column (verbatim)", "", column]
-        brief = (r.get("column_md") or "").strip()
+        brief = strip_citations(r.get("column_md") or "").strip()
         if brief:
             lines += ["", "### Research brief", "", brief]
+        if r.get("sources"):
+            lines += ["", "### Sources", ""]
+            for i, src in enumerate(r["sources"], 1):
+                if isinstance(src, dict):
+                    label = " · ".join(x for x in [src.get("publisher"),
+                        src.get("label"), src.get("date")] if x)
+                    url = src.get("url") or ""
+                else:
+                    label, url = str(src), ""
+                lines.append(f"[{i}] {label}" + (f" — {url}" if url else ""))
         if r["stickers"]:
             lines += ["", "### Stickers", ""]
             for s in r["stickers"]:
@@ -629,6 +672,9 @@ def main():
             continue
         title, angle, tags, column_md = read_brief(folder)
         column_source = read_column(folder)
+        sources = read_sources(folder)
+        errors.extend(check_citations(
+            slug, [column_source, column_md], sources))
         cast = read_cast(folder)
         char_sheet = os.path.join(folder, "character-sheet.png")
         has_char_sheet = os.path.isfile(char_sheet)
@@ -669,6 +715,7 @@ def main():
             "angle": angle,
             "column_md": column_md,
             "column_source": column_source,
+            "sources": sources,
             "character_sheet": f"stickers/{slug}/character-sheet.png" if has_char_sheet else None,
             "cast": cast,
             "share_title": hook.get("title") or title,

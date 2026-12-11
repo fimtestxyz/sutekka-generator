@@ -14,22 +14,22 @@ Tags: AI, 编程面试, Anthropic, 新人
 ## 一、已核实
 
 ### 1. Felix Rieseberg 取消其团队编程面试 —— 已核实（仅限其团队）
-Anthropic 工程经理 Felix Rieseberg 2026 年 10 月发文《Hunger beats tenure》，称已把传统编程面试从其团队招聘流程中取消：小 React 题的信号已弱到与考汇编无异，Claude 两样都更强。**仅限其团队，非 Anthropic 全公司政策**；Anthropic 候选人指南仍要求未经允许不得在面试/take-home 使用 AI。来源：Rieseberg 原文转述（ThatFeed、Duke Kunshan AI×Learning #15、36氪/InfoQ）。
+Anthropic 工程经理 Felix Rieseberg 2026 年 10 月发文《Hunger beats tenure》，称已把传统编程面试从其团队招聘流程中取消：小 React 题的信号已弱到与考汇编无异，Claude 两样都更强。**仅限其团队，非 Anthropic 全公司政策**；Anthropic 候选人指南仍要求未经允许不得在面试/take-home 使用 AI。来源：Rieseberg 原文。{{cite:1}}
 
 ### 2. Take-home 被 Claude 逐步做穿 —— 已核实（注意归属）
-这是 Anthropic **性能优化团队**（Tristan Hume，2026-01-21 官方工程博客）的 take-home，非 Rieseberg 团队：2025 年 5 月 Claude 3.7 Sonnet 已让超过 50% 候选人「全交给 Claude Code 反而更好」；Opus 4 在 4 小时内超过几乎所有人类；缩短到 2 小时并升级题目后，Opus 4.5 在 2 小时内追平最强人类候选人。第三版改用模型没见过的谜题式约束，牺牲与真实工作的相似度。来源：Anthropic Engineering《Designing AI-resistant technical evaluations》。
+这是 Anthropic **性能优化团队**（Tristan Hume，2026-01-21 官方工程博客）的 take-home，非 Rieseberg 团队：2025 年 5 月 Claude 3.7 Sonnet 已让超过 50% 候选人「全交给 Claude Code 反而更好」；Opus 4 在 4 小时内超过几乎所有人类；缩短到 2 小时并升级题目后，Opus 4.5 在 2 小时内追平最强人类候选人。第三版改用模型没见过的谜题式约束，牺牲与真实工作的相似度。来源：Anthropic Engineering《Designing AI-resistant technical evaluations》。{{cite:2}}
 
 ### 3. 周末原型 / 8 天发布 —— 已核实（Rieseberg 自述案例）
-两名入职不久的工程师用一个周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布。来源：Rieseberg 原文多家转述一致。属当事人自述，无独立审计。
+两名入职不久的工程师用一个周末做出 Claude Code 图形界面原型，约 8 天后首个公开版本发布。来源：Rieseberg 原文。{{cite:1}} 属当事人自述，无独立审计。
 
 ### 4. Canva 要求面试用 AI —— 已核实
-Canva 2025 年 6 月官方博客：后端、前端、ML 候选人被**要求**使用 Copilot/Cursor/Claude 等 AI 工具，题目改得更复杂模糊、像真实产品开发；评估看何时用 AI、审查生成代码、发现问题。来源：canva.dev 官方博客。
+Canva 2025 年 6 月官方博客：后端、前端、ML 候选人被**要求**使用 Copilot/Cursor/Claude 等 AI 工具，题目改得更复杂模糊、像真实产品开发；评估看何时用 AI、审查生成代码、发现问题。来源：canva.dev 官方博客。{{cite:3}}
 
 ### 5. 调查数据 38%/68%/62% 与 66%/56% —— 已核实（注明出处与样本）
-38%（美国允许现场技术面试用 AI）/68%（中国）/62%（组织仍禁止）出自 Karat 2026 年 1 月对美/印/中 400 名工程负责人的调查；66%（最看重发现并修复 AI 错误）/56%（解释技术取舍）出自 CoderPad 约 650 名开发者与招聘方调查。两组是**不同调查**，贴纸只印 38%/68% 并在点里注明 Karat 样本。来源：36氪/InfoQ、Karat 转述、CoderPad 转述。
+38%（美国允许现场技术面试用 AI）/68%（中国）/62%（组织仍禁止）出自 Karat 2026 年 1 月对美/印/中 400 名工程负责人的调查；66%（最看重发现并修复 AI 错误）/56%（解释技术取舍）出自 CoderPad 约 650 名开发者与招聘方调查。两组是**不同调查**，贴纸只印 38%/68% 并在点里注明 Karat 样本。来源：Karat 官方报告{{cite:4}}；CoderPad 数据经 InfoQ 转述。{{cite:5}}
 
 ### 6. 月之暗面面试官人机协作任务 —— 已核实（个人实践，非公司政策）
-月之暗面唐飞虎接受 InfoQ 采访称，自己做面试官时不阻止候选人用 AI，设计必须人机协作的任务并故意留问题，观察能否识别模型错误。属个人实践，不得写成月之暗面公司政策。来源：InfoQ。
+月之暗面唐飞虎接受 InfoQ 采访称，自己做面试官时不阻止候选人用 AI，设计必须人机协作的任务并故意留问题，观察能否识别模型错误。属个人实践，不得写成月之暗面公司政策。来源：InfoQ。{{cite:5}}
 
 ## 二、部分核实 / 须修正表述
 
